@@ -36,6 +36,8 @@ export const harness: Strings['harness'] = {
       "The model's reply did not end normally: the API did not return a model reply, or the connection broke. Check the API address; an OpenAI-compatible one usually ends in /v1",
     error: 'The model failed before finishing its reply; try again',
     contentFilter: "The reply was blocked by the model's content filter",
+    length:
+      'The model hit the limit on how much it can write at once and was cut off before finishing. Have it write in several smaller parts',
   },
   modelSilent: (seconds: number) =>
     `The model sent nothing for ${seconds} seconds, so it was stopped. Try again, or switch models`,

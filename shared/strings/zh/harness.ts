@@ -31,6 +31,7 @@ export const harness = {
       '模型的回复没有正常结束：接口返回的不是模型的回复，或连接中断了。请检查接口地址，OpenAI 兼容接口一般以 /v1 结尾',
     error: '模型出错了，没有给出完整回复，请重试',
     contentFilter: '回复被模型的内容审核拦下了',
+    length: '模型单次能写出的内容有上限，这次超了，被截断没写完。请让它分几次写，每次写一部分',
   },
   modelSilent: (seconds: number) => `模型 ${seconds} 秒没有回应，已停下。可以重试，或换个模型`,
   tasks: {

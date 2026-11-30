@@ -36,11 +36,12 @@ interface Paragraph {
 
 /**
  * One model run with tools: each paragraph it writes and each tool result is recorded in the transcript.
+ * `closing` is the last paragraph written after the last tool result, which a task hands back as its conclusion.
  * `finishReason` is 'tool-calls' when the step limit cut it off mid-work, undefined when it was aborted.
  */
-export async function runTurn(options: TurnOptions): Promise<{ said: Paragraph[]; finishReason?: FinishReason }> {
+export async function runTurn(options: TurnOptions): Promise<{ closing?: Paragraph; finishReason?: FinishReason }> {
   const { store, transcriptId, onStreaming = () => {}, onEntry = () => {}, onActivity = () => {} } = options
-  const said: Paragraph[] = []
+  let closing: Paragraph | undefined
   let finishReason: FinishReason | undefined
   let streamed = ''
   let requestId: string | undefined
@@ -58,11 +59,13 @@ export async function runTurn(options: TurnOptions): Promise<{ said: Paragraph[]
       ...(fallbackFrom ? { fallbackFrom } : {}),
       ...(requestId ? { requestId } : {}),
     })
-    said.push({ seq: entry.seq, text })
+    closing = { seq: entry.seq, text }
     onEntry(entry)
   }
-  const recordTool = (name: string, input: unknown, output: unknown) =>
+  const recordTool = (name: string, input: unknown, output: unknown) => {
+    closing = undefined
     onEntry(store.append(transcriptId, { kind: 'tool', name, input, output }))
+  }
   let trace = startTrace(transcriptId, options.maxSteps, options.trace, Date.now())
   let failure: string | null = null
   options.onTrace(trace)
@@ -147,7 +150,7 @@ export async function runTurn(options: TurnOptions): Promise<{ said: Paragraph[]
     flush()
     const broken = finishReason && brokenFinish()[finishReason]
     if (broken) throw new Error(broken)
-    return { said, finishReason }
+    return { closing, finishReason }
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error)
     throw error
@@ -162,6 +165,7 @@ const brokenFinish = (): Partial<Record<FinishReason, string>> => ({
   interrupted: strings().harness.brokenFinish.interrupted,
   error: strings().harness.brokenFinish.error,
   'content-filter': strings().harness.brokenFinish.contentFilter,
+  length: strings().harness.brokenFinish.length,
 })
 
 // the SDK reports the API's response id only when a step ends, after its paragraphs are recorded; every OpenAI-compatible chunk carries it

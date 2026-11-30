@@ -1383,6 +1383,50 @@ describe('background tasks', () => {
     ])
   })
 
+  it('fails a task whose only words came before its last tool call, instead of handing them back as its conclusion', async () => {
+    const model = scriptedModel({
+      chat: [now(undefined, [startTask('改文档')]), now('开了。')],
+      task: [now('我先读取源文档。', [{ name: 'set_status', input: { text: '读文档' } }]), now()],
+    })
+    const { store, harness } = setup(model)
+    await harness.send('chief', '改一下文档')
+    await reported(store)
+    expect(store.history('chief').at(-2)).toMatchObject({
+      kind: 'task-result',
+      status: 'failed',
+      text: '任务结束了，但没有写出结论',
+    })
+  })
+
+  it('fails a task whose conclusion is only an ellipsis', async () => {
+    const model = scriptedModel({ chat: [now(undefined, [startTask('写文档')]), now('开了。')], task: [now('...')] })
+    const { store, harness } = setup(model)
+    await harness.send('chief', '写份文档')
+    await reported(store)
+    expect(store.history('chief').at(-2)).toMatchObject({ kind: 'task-result', status: 'failed' })
+  })
+
+  it('fails a task the model cut off at its output limit, saying to write in parts', async () => {
+    const cutOff = {
+      stream: simulateReadableStream({
+        chunks: [
+          { type: 'stream-start' as const, warnings: [] },
+          { type: 'text-start' as const, id: 't' },
+          { type: 'text-delta' as const, id: 't', delta: '需求文档第一章' },
+          { type: 'text-end' as const, id: 't' },
+          { type: 'finish' as const, finishReason: { unified: 'length' as const, raw: undefined }, usage },
+        ],
+      }),
+    }
+    const model = scriptedModel({ chat: [now(undefined, [startTask('写文档')]), now('开了。')], task: [() => cutOff] })
+    const { store, harness } = setup(model)
+    await harness.send('chief', '写份文档')
+    await reported(store)
+    expect(store.tasksOf('chief', 10)).toMatchObject([
+      { status: 'failed', failureReason: expect.stringContaining('分几次写') },
+    ])
+  })
+
   it('reports a task that used up its steps mid-work as failed, not done', async () => {
     const working = now('接下来打开第二个仓库', [{ name: 'set_status', input: { text: '读仓库' } }])
     const model = scriptedModel({

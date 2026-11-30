@@ -115,12 +115,12 @@ export function createTaskRunner(options: TaskRunnerOptions) {
     const run = main && runModel(main, task.model, options.models)
     try {
       if (!run) throw new NoKeyError()
-      const { said, finishReason } = await runTask(task, run, abortSignal)
+      const { closing, finishReason } = await runTask(task, run, abortSignal)
       if (abortSignal.aborted) return endAborted(task.id, abortSignal, run)
-      const conclusion = said.at(-1)
       if (finishReason === 'tool-calls') return finish(task.id, 'failed', outOfSteps(task.id), run)
-      if (!conclusion) return finish(task.id, 'failed', strings().harness.tasks.noConclusion, run)
-      finish(task.id, 'done', resultText(task.id, conclusion, limits().taskResultChars), run)
+      const hasWords = closing !== undefined && /[\p{L}\p{N}]/u.test(closing.text)
+      if (!hasWords) return finish(task.id, 'failed', strings().harness.tasks.noConclusion, run)
+      finish(task.id, 'done', resultText(task.id, closing, limits().taskResultChars), run)
     } catch (error) {
       if (abortSignal.aborted) return endAborted(task.id, abortSignal, run)
       finish(task.id, 'failed', clip(describeError(error).message, limits().taskResultChars), run)
