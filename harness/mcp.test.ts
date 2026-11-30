@@ -5,7 +5,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { generateText } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import { DEFAULT_LIMITS } from '../shared/limits'
-import { createMcp } from './mcp'
+import { MAIN_BOT_ID } from '../shared/bot'
+import { createMcp, serversOf } from './mcp'
+import { BotBrain } from './types'
 
 // the smallest MCP server over stdio: one tool, `echo`, that hands back its text
 const ECHO_SERVER = `
@@ -64,10 +66,26 @@ it('connects to a local server and hands its tools to tasks, named after the ser
   expect(view.servers).toEqual([
     { kind: 'ready', name: 'echo box', tools: [{ name: 'echo', description: '原样返回' }] },
   ])
-  const { servers, tools } = await mcp.toolbox()
+  const { servers, tools } = await mcp.toolbox(['echo box'])
   expect(servers).toEqual(['echo box'])
   const { toolResults } = await generateText({ model: callsEcho('echo_box__echo'), tools, prompt: '回声' })
   expect(toolResults).toMatchObject([{ output: { content: [{ type: 'text', text: '你好' }] } }])
+})
+
+it('hands a task only the tools of the servers it asks for', async () => {
+  const mcp = open()
+  const server = { command: process.execPath, args: ['-e', ECHO_SERVER] }
+  await mcp.save(JSON.stringify({ mcpServers: { browser: server, files: server } }))
+  const { servers, tools } = await mcp.toolbox(['files', 'gone'])
+  expect(servers).toEqual(['files'])
+  expect(Object.keys(tools)).toEqual(['files__echo'])
+})
+
+it('gives the main bot and bots saved before servers were handed out every server, and any other bot the ones it was handed that are still configured', () => {
+  const configured = ['browser', 'files']
+  expect(serversOf(BotBrain.parse({ id: MAIN_BOT_ID, mcpServers: [] }), configured)).toEqual(configured)
+  expect(serversOf(BotBrain.parse({ id: 'writer' }), configured)).toEqual(configured)
+  expect(serversOf(BotBrain.parse({ id: 'writer', mcpServers: ['files', 'gone'] }), configured)).toEqual(['files'])
 })
 
 it('starts from the config saved last time', async () => {

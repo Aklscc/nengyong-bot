@@ -57,6 +57,7 @@ const newBrain = (id: string, name: string): BotBrain => ({
   flows: [],
   miniApps: [],
   skills: [],
+  mcpServers: [],
 })
 
 /**

@@ -5,7 +5,7 @@ import { newId } from '../shared/newId'
 import { describeError, NoKeyError } from './describeError'
 import { historyTools } from './historyTools'
 import { libraryItems } from './library'
-import type { Mcp } from './mcp'
+import { type Mcp, serversOf } from './mcp'
 import { miniAppTools } from './miniApps'
 import { taskSystem } from './prompt'
 import { type ModelChoices, type ModelObject, type RunModel, runModel } from './runModel'
@@ -137,11 +137,11 @@ export function createTaskRunner(options: TaskRunnerOptions) {
   }
 
   async function runTask(task: Task, model: RunModel, abortSignal: AbortSignal) {
-    const mcp = await options.mcp.toolbox()
     const current = limits()
     const state = store.get()
     const bot = state.bots[task.botId]
     if (!bot) throw new Error(strings().harness.unknownBot(task.botId))
+    const mcp = await options.mcp.toolbox(serversOf(bot, options.mcp.configured()))
     const [first] = store.range(task.id, 1, 1)
     const brief = first?.kind === 'from-bot' ? first.text : ''
     const from =

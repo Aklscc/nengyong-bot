@@ -9,6 +9,7 @@ import type { ModelChoice } from '../shared/modelServices'
 import { DISMISSED_KEEP_DAYS, type SidebarState } from '../shared/sidebar'
 import { TIMEZONE } from '../shared/timezone'
 import { DUTY_RULES, dutyText } from './duty'
+import { serversOf } from './mcp'
 import { miniAppDataPath, miniAppPath } from './miniApps'
 import type { Routine } from './routines'
 import type { BotBrain, Fact, HarnessState, Task } from './types'
@@ -108,19 +109,20 @@ const baseRules = () => [
 
 const REASON_CHARS = 200
 
-/** The chat's system prompt in its sections, which debug mode shows one by one. `mcpServers`: what its tasks can operate. */
+/** The chat's system prompt in its sections, which debug mode shows one by one. `mcpConfigured`: the user's MCP servers. */
 export function systemSections(
   state: HarnessState,
   sidebar: SidebarState | null,
   bot: BotBrain,
   tasks: Task[],
-  mcpServers: string[],
+  mcpConfigured: string[],
   endedTasksShown: number,
   models: ChatModels,
   now = new Date(),
 ): PromptSection[] {
   const unfinished = tasks.filter(isUnfinished)
   const ended = tasks.filter((task) => !isUnfinished(task)).slice(0, endedTasksShown)
+  const mcpServers = serversOf(bot, mcpConfigured)
   return [
     { heading: null, text: intro(bot, now) },
     ...knowledge(state, bot, true),
@@ -151,6 +153,7 @@ export function systemSections(
               `- 后台任务还能通过 MCP 操作用户电脑上的这些软件：${mcpServers.join('、')}。用户要用它们做事（包括操作浏览器）时，同样用 start_task，brief 里写明用哪个。`,
             ]
           : []),
+        ...(bot.id === MAIN_BOT_ID && mcpConfigured.length ? [mcpHandoutRule(state, mcpConfigured)] : []),
         '- 用户用「@名字」点名某个 Bot，或某件事和另一个 Bot 的职责匹配时，start_task 填上它的 botId，任务会按它的职责和记忆去做，结论交回给你。',
         '- 任务进行中照常回应用户；用户要停就用 stop_task。收到任务交回的结论，用一两句告诉用户结论和文件路径；任务失败就说原因和下一步。结论里写了要别的 Bot 接着做的事，用 start_task 派给它。',
         '- 记忆：用户的长期偏好、规则、关于他本人的事实，用 remember(scope="user")；只和你职责有关的长期信息，用 remember(scope="bot")。一次性的闲聊不记。已有的记忆不要重复记；过时了或用户要求忘掉，用 forget。',
@@ -169,6 +172,17 @@ export function systemSections(
       ].join('\n'),
     },
   ]
+}
+
+/** For the main bot: which MCP servers each other bot was handed, and how to change that. */
+function mcpHandoutRule(state: HarnessState, configured: string[]): string {
+  const handed = state.roster
+    .filter((id) => id !== MAIN_BOT_ID && state.bots[id])
+    .map((id) => {
+      const servers = serversOf(state.bots[id], configured)
+      return `${state.bots[id].name}（${id}）：${servers.length ? servers.join('、') : '无'}`
+    })
+  return `- MCP 服务按 Bot 分：别的 Bot 的任务只能用分给它的服务，没分到的它连名字都看不到。现在的分法：${handed.join('；') || '还没有别的 Bot'}。用户要某个 Bot 能用或不再用某个服务时，用 set_mcp_servers 给它整份替换；派给别的 Bot 的活要用它没分到的服务，先问用户要不要分给它，或者自己开任务做。`
 }
 
 /** What the chat knows of models: the main one, what it chats on, and the accounts it can switch to. */

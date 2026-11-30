@@ -43,6 +43,7 @@ const BotBrainFields = z.object({
   skills: orDefault(listOf(Skill), []), // their files are in the data dir's skills/<bot id>/: see skills.ts
   model: ModelChoice.optional().catch(undefined), // what its chat runs on, set when the user asked in the chat; absent: the main model
   taskModel: ModelChoice.optional().catch(undefined), // what its tasks run on when neither they nor their flow name one; absent: the main model
+  mcpServers: listOf(z.string()).optional().catch(undefined), // names of the MCP servers the main bot handed it; absent: every one, as for a bot saved before servers were handed out
 })
 export const BotBrain = z.preprocess(withDuty, BotBrainFields)
 export type BotBrain = z.infer<typeof BotBrainFields>

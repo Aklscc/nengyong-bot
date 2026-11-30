@@ -18,6 +18,7 @@ import { answerDutyOffer, setReview } from './duty'
 import { dutyTools } from './dutyTools'
 import { historyTools } from './historyTools'
 import type { Mcp } from './mcp'
+import { mcpChatTools } from './mcpTools'
 import { miniAppFolder, miniAppOf } from './miniApps'
 import { modelTools } from './modelTools'
 import { systemSections } from './prompt'
@@ -122,21 +123,20 @@ export function createHarness(options: HarnessOptions) {
     const tasksOfBot = store.tasksRequestedBy(botId, RECENT_TASKS + current.endedTasksShown)
     const main = modelName(getModel())
     const model = bot.model?.model ?? main
-    const sections = systemSections(
-      state,
-      store.sidebar(),
-      bot,
-      tasksOfBot,
-      options.mcp.configured(),
-      current.endedTasksShown,
-      { main, chat: bot.model, tasks: bot.taskModel, accounts: options.models.accounts() },
-    )
+    const mcpConfigured = options.mcp.configured()
+    const sections = systemSections(state, store.sidebar(), bot, tasksOfBot, mcpConfigured, current.endedTasksShown, {
+      main,
+      chat: bot.model,
+      tasks: bot.taskModel,
+      accounts: options.models.accounts(),
+    })
     const messages = toMessages(botId, entries, state, workspace)
     const tools = {
       ...chatTools({ botId, store, emit, tasks, limits: current, models: options.models }),
       ...modelTools({ botId, store, emit, choices: options.models, onBotModels: showModels }),
       ...skillChatTools({ botId, store, skills: options.skills }),
       ...dutyTools({ botId, store, emit }),
+      ...mcpChatTools({ botId, store, configured: mcpConfigured }),
       ...historyTools(store, current),
     }
     const parts = { model, windowTokens: options.windowTokensOf(model), sections, entries, messages, tools }

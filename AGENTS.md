@@ -154,7 +154,7 @@ src/        渲染进程（React）。只 import shared。
   | bot status | Bot 状态：侧边栏上一个 Bot 此刻在做什么，不是任务的 `status`（`src/sidebar/botStatus.ts` 的 `BotStatus`），按顺序取第一个成立的：没跑成（它最后结束的任务失败了，而且是在用户上次打开或离开它的聊天之后，记在 `SidebarState` 的 `seenAt`；正开着的不算）、回复中、跑任务、排队、等你（聊天里有 decision）、空闲。头像右下角的圆点（`StatusDot`：绿色转圈是在干活，灰色三点是排队，蓝色 ? 是等你，红色 ! 是没跑成）、名字下面那一行（空闲时还是最后一句回复）、收起的分组标题右边的计数、搜索框里能点来筛选的计数都由它算；鼠标停在 Bot 上浮出 `BotStatusCard`：失败原因、正在做的事、例行任务。启动时没打开过的 Bot 的任务和例行任务由 `tasksAndRoutines` 一次带回 |
   | onboarding | 还没走过引导时（新用户，或引导上线前就有数据的老用户）盖在应用上的引导（`src/onboarding/`）：给主 Bot 起名、问用户称呼、讲 Bot 能做什么、接模型、按身份招 Bot，最后新 Bot 飞进侧边栏、主 Bot 先开口；走完之前什么都不存 |
   | identity | 引导里用户选的身份（程序员、产品经理……）：每个身份带 5 个可招的 Bot 和几条建议 |
-  | MCP | 用户接入的 MCP 服务：配置存在 `home/mcp.json`（Claude Desktop 的 mcpServers 格式），在设置「工具」页编辑；工具只给 Task，名字是「服务名__工具名」 |
+  | MCP | 用户接入的 MCP 服务：配置存在 `home/mcp.json`（Claude Desktop 的 mcpServers 格式），在设置「工具」页编辑；工具只给 Task，名字是「服务名__工具名」。按 Bot 分：`BotBrain.mcpServers` 只记服务名，Bot 的任务只拿到分给它、配置里还有的服务的工具，聊天提示词也只提这些；新 Bot 一个都没有，没有这一项的老 Bot 和主 Bot 用全部。只有主 Bot 能分（set_mcp_servers，用户要求时才分），界面不放入口 |
   | debug | 调试模式（设置「通用 · 开发者」）：面板显示最近任务，灵动岛显示 context、trace 和变更，设置里多出「精细化配置」 |
   | limits | 精细化配置：Bot 干活的各项上限（每轮步数、原样发给模型的记录条数、任务超时……，`shared/limits.ts` 的 `Limits`），调试模式下在设置里改、可一键恢复默认值；存在 `home/limits.json`，只记和默认值不同的项，从下一轮回复或下一个任务开始生效 |
   | context | 调试模式里一个 Bot 的聊天发给模型的东西（`ContextView`）：系统提示词分段、摘要之后的对话记录、工具；token 总数来自接口，分项按字数折算 |

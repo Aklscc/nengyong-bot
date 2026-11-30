@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { APICallError, simulateReadableStream, tool } from 'ai'
+import { APICallError, simulateReadableStream, type ToolSet, tool } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import { z } from 'zod'
 import { createHarness } from './agent'
@@ -1528,13 +1528,29 @@ describe('background tasks', () => {
     expect(model.doStreamCalls).toHaveLength(0)
   })
 
-  it('gives a task the tools of the connected MCP servers, and keeps them out of the chat', async () => {
+  /** Two configured MCP servers, browser and files, with one tool each; a task gets the tools of the servers it asks for. */
+  function twoServers() {
     const click = vi.fn(async () => '点到了')
-    const browser = tool({ description: '点击', inputSchema: z.object({}), execute: click })
-    const mcp: Mcp = {
-      configured: () => ['browser'],
-      toolbox: async () => ({ servers: ['browser'], tools: { browser__click: browser } }),
+    const byServer: Record<string, ToolSet> = {
+      browser: { browser__click: tool({ description: '点击', inputSchema: z.object({}), execute: click }) },
+      files: { files__read: tool({ description: '读', inputSchema: z.object({}), execute: async () => '读到了' }) },
     }
+    const mcp: Mcp = {
+      configured: () => Object.keys(byServer),
+      toolbox: async (servers) => ({
+        servers,
+        tools: Object.fromEntries(servers.flatMap((name) => Object.entries(byServer[name] ?? {}))),
+      }),
+    }
+    return { mcp, click }
+  }
+  const toolNames = (call: MockLanguageModelV4['doStreamCalls'][number]) =>
+    (call.tools ?? []).map((definition) => definition.name)
+  const giveServers = (servers: string[]) =>
+    now(undefined, [{ name: 'set_mcp_servers', input: { botId: 'secretary', servers } }])
+
+  it('gives a task the tools of the connected MCP servers, and keeps them out of the chat', async () => {
+    const { mcp, click } = twoServers()
     const model = scriptedModel({
       chat: [now(undefined, [startTask('点按钮')]), now('开了。')],
       task: [now(undefined, [{ name: 'browser__click', input: {} }]), now('点好了')],
@@ -1543,7 +1559,58 @@ describe('background tasks', () => {
     await harness.send('chief', '帮我点一下按钮')
     await reported(store)
     expect(click).toHaveBeenCalledOnce()
-    expect((chatCalls(model)[0].tools ?? []).map((definition) => definition.name)).not.toContain('browser__click')
+    expect(toolNames(chatCalls(model)[0])).not.toContain('browser__click')
+  })
+
+  it('keeps MCP away from a new bot: its chat never mentions it and its tasks get none of its tools', async () => {
+    const model = scriptedModel({ chat: [now(undefined, [startTask('查资料')]), now('开了。')], task: [] })
+    const { store, harness } = setup(model, undefined, twoServers().mcp)
+    await harness.send('secretary', '查一下资料')
+    await vi.waitFor(() => expect(store.tasksOf('secretary', 10)).toMatchObject([{ status: 'done' }]))
+    expect(JSON.stringify(chatCalls(model)[0].prompt)).not.toContain('MCP')
+    expect(JSON.stringify(chatCalls(model)[0].tools)).not.toContain('MCP')
+    expect(toolNames(taskCalls(model)[0]).filter((name) => name.includes('__'))).toEqual([])
+  })
+
+  it('gives a bot only the MCP servers the main bot handed it, and names only those in its prompt', async () => {
+    const script = { chat: [giveServers(['browser']), now('分好了。')], task: [] }
+    const model = scriptedModel(script)
+    const { store, harness } = setup(model, undefined, twoServers().mcp)
+    await harness.send('chief', '让秘书能用浏览器')
+    script.chat.push(now(undefined, [startTask('点按钮')]), now('开了。'))
+    await harness.send('secretary', '帮我点一下按钮')
+    await vi.waitFor(() => expect(store.tasksOf('secretary', 10)).toMatchObject([{ status: 'done' }]))
+    expect(toolNames(taskCalls(model)[0]).filter((name) => name.includes('__'))).toEqual(['browser__click'])
+    expect(systemOf(model, 2)).toContain('browser')
+    expect(systemOf(model, 2)).not.toContain('files')
+  })
+
+  it('refuses to hand out an MCP server that is not configured, naming the ones that are', async () => {
+    const model = scriptedModel({ chat: [giveServers(['playwright']), now('没分成。')], task: [] })
+    const { store, harness } = setup(model, undefined, twoServers().mcp)
+    await harness.send('chief', '让秘书能用 playwright')
+    expect(toolOutputs(store, 'set_mcp_servers')).toEqual([expect.stringContaining('browser、files')])
+    expect(store.get().bots.secretary.mcpServers).toEqual([])
+  })
+
+  it('shows the main bot which MCP servers each bot was handed', async () => {
+    const model = scriptedModel({ chat: [giveServers(['files']), now('分好了。')], task: [] })
+    const { harness } = setup(model, undefined, twoServers().mcp)
+    await harness.send('chief', '让秘书能读文件')
+    await harness.send('chief', '现在谁能用什么？')
+    expect(systemOf(model, 2)).toContain('秘书（secretary）：files')
+  })
+
+  it('lets a bot saved before servers were handed out keep using every MCP server', async () => {
+    const model = scriptedModel({ chat: [now(undefined, [startTask('点按钮')]), now('开了。')], task: [] })
+    const { store, harness } = setup(model, undefined, twoServers().mcp)
+    store.updateBot('secretary', { mcpServers: undefined })
+    await harness.send('secretary', '帮我点一下按钮')
+    await vi.waitFor(() => expect(store.tasksOf('secretary', 10)).toMatchObject([{ status: 'done' }]))
+    expect(toolNames(taskCalls(model)[0]).filter((name) => name.includes('__'))).toEqual([
+      'browser__click',
+      'files__read',
+    ])
   })
 
   it('gives the chat no tools for doing the work itself, so it has to start a task', async () => {

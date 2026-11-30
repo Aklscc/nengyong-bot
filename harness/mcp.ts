@@ -4,10 +4,12 @@ import { createMCPClient } from '@ai-sdk/mcp'
 import { StdioMCPTransport } from '@ai-sdk/mcp/mcp-stdio'
 import type { ToolSet } from 'ai'
 import { z } from 'zod'
+import { MAIN_BOT_ID } from '../shared/bot'
 import { EMPTY_MCP_CONFIG, type McpConfigView, type McpServerView } from '../shared/bridge'
 import type { Limits } from '../shared/limits'
 import { strings } from '../shared/strings'
 import { loginShellPath } from './loginShellPath'
+import type { BotBrain } from './types'
 
 const FILE_NAME = 'mcp.json'
 const CONFIG_MAX_CHARS = 100_000
@@ -80,8 +82,11 @@ export function createMcp(dir: string, limits: () => Limits) {
   return {
     /** Names of the configured servers, connected or not: the chat tells the model what its tasks can reach. */
     configured: () => loaded.servers,
-    async toolbox(): Promise<McpToolbox> {
-      const ready = (await loaded.connections).filter((connection) => connection.view.kind === 'ready')
+    /** The servers of `servers` that connected, and their tools: what one bot's task gets. */
+    async toolbox(servers: string[]): Promise<McpToolbox> {
+      const ready = (await loaded.connections).filter(
+        (connection) => connection.view.kind === 'ready' && servers.includes(connection.view.name),
+      )
       return {
         servers: ready.map((connection) => connection.view.name),
         tools: Object.fromEntries(ready.flatMap((connection) => Object.entries(connection.tools))),
@@ -103,6 +108,16 @@ export function createMcp(dir: string, limits: () => Limits) {
 }
 
 export type Mcp = Pick<ReturnType<typeof createMcp>, 'configured' | 'toolbox'>
+
+/**
+ * The configured servers a bot's tasks may use: every one for the main bot, which hands out the work and the servers,
+ * and for a bot saved before servers were handed out; for any other bot, the ones it was handed that are still configured.
+ */
+export function serversOf(bot: BotBrain, configured: string[]): string[] {
+  const handed = bot.mcpServers
+  if (bot.id === MAIN_BOT_ID || !handed) return configured
+  return configured.filter((name) => handed.includes(name))
+}
 
 function parseConfig(text: string): Record<string, Server> {
   const parsed = McpConfig.safeParse(parseJson(text))
