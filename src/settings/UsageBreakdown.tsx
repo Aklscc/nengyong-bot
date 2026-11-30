@@ -1,12 +1,12 @@
 import { use } from 'react'
 import type { UsageRecord } from '../../shared/usage'
 import { BotAvatar } from '../bot/BotAvatar'
-import { Icon, type IconName } from '../ui/Icon'
+import { Icon } from '../ui/Icon'
 import { Segmented } from '../ui/Segmented'
 import { MeasureContext } from './measure'
 import { ModelLogo } from './ModelLogo'
 import { ModelSwatch } from './ModelSwatch'
-import type { Periods } from './periods'
+import { byPeriod, type Periods } from './periods'
 import { UsageDetail } from './UsageDetail'
 import { shareLabel, tokenLabel, valueLabel } from './usageFormat'
 import {
@@ -16,6 +16,7 @@ import {
   isUnpricedOnly,
   KEY_OF,
   type Measured,
+  SOURCES,
   type Totals,
   totalsOf,
   type UsageNames,
@@ -26,12 +27,6 @@ const DIMENSION_LABELS: Record<Dimension, string> = {
   bot: strings().usage.breakdown.bot,
   source: strings().usage.breakdown.source,
   model: strings().usage.breakdown.model,
-}
-const SOURCE_ICONS: Record<string, IconName> = { chat: 'chat', routine: 'clock', bot: 'team' }
-const RUNS_LABELS: Record<string, (runs: number) => string> = {
-  chat: strings().usage.counts.turns,
-  routine: strings().usage.counts.runs,
-  bot: strings().usage.counts.tasks,
 }
 
 interface Props {
@@ -92,34 +87,36 @@ function Row({ group, total, dimension, isOpen, onToggle, periods, pointed, onPo
   const color = dimension === 'model' ? colors.get(group.key) : undefined
   return (
     <li className="not-first:border-t not-first:border-line">
-      <button
-        type="button"
-        aria-expanded={isOpen}
-        onClick={onToggle}
-        onPointerEnter={() => onPoint(group.key)}
-        onPointerLeave={() => onPoint(null)}
-        onFocus={() => onPoint(group.key)}
-        onBlur={() => onPoint(null)}
-        className="grid w-full grid-cols-[32px_minmax(0,1fr)_auto_minmax(76px,auto)] items-center gap-x-3.5 px-4 py-2.5 text-left"
-      >
-        <RowIcon dimension={dimension} rowKey={group.key} names={names} />
-        <span className="min-w-0">
-          <span className="flex items-center gap-1.5 text-md">
-            {dimension === 'model' && <ModelSwatch color={color} />}
-            <span className="truncate data-mono:font-mono" data-mono={dimension === 'model' || undefined}>
-              {names.nameOf(dimension, group.key)}
+      <div className="p-1">
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          onClick={onToggle}
+          onPointerEnter={() => onPoint(group.key)}
+          onPointerLeave={() => onPoint(null)}
+          onFocus={() => onPoint(group.key)}
+          onBlur={() => onPoint(null)}
+          className="grid w-full grid-cols-[32px_minmax(0,1fr)_auto_minmax(76px,auto)] items-center gap-x-3.5 rounded-md px-3 py-1.5 text-left"
+        >
+          <RowIcon dimension={dimension} rowKey={group.key} names={names} />
+          <span className="min-w-0">
+            <span className="flex items-center gap-1.5 text-md">
+              {dimension === 'model' && <ModelSwatch color={color} />}
+              <span className="truncate data-mono:font-mono" data-mono={dimension === 'model' || undefined}>
+                {names.nameOf(dimension, group.key)}
+              </span>
+            </span>
+            <span className="block truncate text-xs text-muted tabular-nums">{rowSub(group, dimension)}</span>
+          </span>
+          <Spark group={group} periods={periods} color={isOn ? (color ?? 'var(--color-accent)') : undefined} />
+          <span className="text-right whitespace-nowrap tabular-nums">
+            <span className="block text-md font-medium">{valueLabel(group, measure)}</span>
+            <span className="block text-xs text-muted">
+              {isUnpricedOnly(group) ? strings().usage.tip.priceUnknown : shareLabel(group.amount, total.amount)}
             </span>
           </span>
-          <span className="block truncate text-xs text-muted tabular-nums">{rowSub(group, dimension)}</span>
-        </span>
-        <Spark group={group} periods={periods} color={isOn ? (color ?? 'var(--color-accent)') : undefined} />
-        <span className="text-right whitespace-nowrap tabular-nums">
-          <span className="block text-md font-medium">{valueLabel(group, measure)}</span>
-          <span className="block text-xs text-muted">
-            {isUnpricedOnly(group) ? strings().usage.tip.priceUnknown : shareLabel(group.amount, total.amount)}
-          </span>
-        </span>
-      </button>
+        </button>
+      </div>
       {isOpen && <UsageDetail group={group} dimension={dimension} colors={colors} names={names} />}
     </li>
   )
@@ -134,7 +131,7 @@ function RowIcon({ dimension, rowKey, names }: { dimension: Dimension; rowKey: s
     case 'source':
       return (
         <span className="grid size-8 place-items-center rounded-full bg-bubble text-soft">
-          <Icon name={SOURCE_ICONS[rowKey] ?? 'chat'} size={16} />
+          <Icon name={SOURCES[rowKey].icon} size={16} />
         </span>
       )
     default:
@@ -156,7 +153,7 @@ function rowSub(group: Group, dimension: Dimension): string {
         .flatMap(([count, label]) => (count ? [label] : []))
         .join(' · ')
     case 'source':
-      return `${(RUNS_LABELS[group.key] ?? RUNS_LABELS.routine)(group.runs)} · ${strings().usage.breakdown.bots(bots)}`
+      return `${SOURCES[group.key].runs(group.runs)} · ${strings().usage.breakdown.bots(bots)}`
     case 'model':
       return strings().usage.breakdown.modelSub(tokenLabel(group.tokens), bots)
     default:
@@ -166,13 +163,10 @@ function rowSub(group: Group, dimension: Dimension): string {
 
 /** The row's own day-by-day (or hour-by-hour) rhythm, scaled to its own busiest one: its shape, not its size. */
 function Spark({ group, periods, color }: { group: Group; periods: Periods; color: string | undefined }) {
-  const bars = periods.list.map((period) => {
-    const ofPeriod = group.records.filter((record) => periods.idOf(record) === period.id)
-    const value = isUnpricedOnly(group)
-      ? ofPeriod.reduce((sum, record) => sum + record.input + record.output, 0)
-      : ofPeriod.reduce((sum, record) => sum + (record.amount ?? 0), 0)
-    return { period, value }
-  })
+  const bars = byPeriod(periods, group.records).map(({ period, totals }) => ({
+    period,
+    value: isUnpricedOnly(group) ? totals.tokens : totals.amount,
+  }))
   const max = Math.max(...bars.map((bar) => bar.value)) || 1
   const [barWidth, gap, height] = bars.length <= 7 ? [6, 4, 22] : [2, 1, 22]
   return (

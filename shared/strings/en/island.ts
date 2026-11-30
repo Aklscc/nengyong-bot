@@ -70,4 +70,16 @@ export const island: Strings['island'] = {
     open: 'Open',
     later: 'Later',
   },
+  asks: {
+    waiting: (count) => `${count} waiting on you`,
+    previous: 'Previous',
+    next: 'Next',
+    ignore: 'Ignore',
+    ignoreHint: 'Skip it: this stops waiting on you, and the bot is not woken',
+    ignoredLast: 'Ignored the last one',
+    ignored: 'Ignored',
+    undo: 'Undo',
+    allDone: 'All settled',
+    close: 'Close',
+  },
 }

@@ -8,6 +8,7 @@ import { MAIN_BOT } from '../shared/bot'
 import { SidebarState } from '../shared/sidebar'
 import { checkDatabase, createStore } from './store'
 import type { Task } from './types'
+import { dutyOf } from '../shared/duty'
 
 let file: string
 beforeEach(() => {
@@ -72,7 +73,7 @@ it('finds the last reply of a bot, past later user and tool entries', () => {
 })
 
 it('refuses to change the brain of a bot it does not know', () => {
-  expect(() => createStore(file).updateBot('ghost', { instructions: 'x' })).toThrow('未知的 Bot')
+  expect(() => createStore(file).updateBot('ghost', { name: 'x' })).toThrow('未知的 Bot')
 })
 
 it('numbers each bot on its own', () => {
@@ -119,7 +120,7 @@ it('fills in what a stored state leaves out and ignores fields it does not know'
       chief: {
         id: 'chief',
         name: 'CEO',
-        instructions: '',
+        duty: dutyOf(''),
         memories: [],
         summary: '',
         summarizedUpTo: 0,
@@ -133,6 +134,15 @@ it('fills in what a stored state leaves out and ignores fields it does not know'
     pending: [],
     onboardedAt: null,
   })
+})
+
+it('turns the one paragraph a bot saved before duties into the purpose of a duty not agreed yet', () => {
+  createStore(file).close()
+  raw(
+    `insert into kv (key, value) values ('state', ?)`,
+    JSON.stringify({ bots: { lead: { id: 'lead', name: '开源负责人', instructions: '管开源治理' } } }),
+  )
+  expect(createStore(file).get().bots.lead?.duty).toEqual(dutyOf('管开源治理'))
 })
 
 it('keeps state changes across a reopen', () => {
@@ -345,6 +355,35 @@ it('deletes only messages of that chat, leaving the tool records the panel reads
   expect(store.toolEntries('chief', 'write_file')).toHaveLength(1)
 })
 
+const askUser = {
+  kind: 'tool',
+  name: 'ask_user',
+  input: {},
+  output: { question: '补吗？', answers: ['补', '不补'] },
+} as const
+
+it('counts a question until the user replies to it or writes without replying to something else, or ignores it', () => {
+  const store = createStore(file)
+  store.append('chief', askUser)
+  store.append('chief', askUser)
+  store.append('chief', askUser)
+  expect(store.decisionCount('chief')).toBe(3)
+  store.append('chief', { kind: 'user', text: '补', quote: { seq: 2, text: '补吗？' } })
+  store.append('chief', { kind: 'ask-ignored', ask: 3 })
+  expect(store.decisions('chief').map((decision) => decision.seq)).toEqual([1])
+  store.append('chief', { kind: 'user', text: '都不用了' })
+  expect(store.decisionCount('chief')).toBe(0)
+})
+
+it('takes an ignore back: the ask waits again and the record is gone from every read', () => {
+  const store = createStore(file)
+  store.append('chief', askUser)
+  store.append('chief', { kind: 'ask-ignored', ask: 1 })
+  store.unignoreAsk('chief', 1)
+  expect(store.decisionCount('chief')).toBe(1)
+  expect(store.history('chief').map((entry) => entry.kind)).toEqual(['tool'])
+})
+
 it('keeps deletions across a reopen', () => {
   const store = createStore(file)
   store.append('chief', { kind: 'user', text: 'a' })
@@ -352,4 +391,31 @@ it('keeps deletions across a reopen', () => {
   store.deleteMessages('chief', [1])
   store.close()
   expect(texts(createStore(file).history('chief'))).toEqual(['b'])
+})
+
+it('deletes a bot with its chat, task, usage and place in the recycle bin', () => {
+  const lead = { id: 'lead', name: '开源负责人', shape: 'blob' as const, color: '#1E1E22' }
+  const store = createStore(file)
+  store.addBot(lead, '管开源治理')
+  store.saveSidebar(SidebarState.parse({ bots: [MAIN_BOT], dismissed: [{ bot: lead, at: 1 }] }))
+  store.append('lead', { kind: 'user', text: 'a' })
+  store.saveTask(task({ id: 't1', botId: 'lead', requestedBy: 'lead' }))
+  store.append('t1', { kind: 'from-bot', from: 'lead', text: '查版本' })
+  store.addUsage({
+    at: 2,
+    runId: 't1',
+    transcriptId: 't1',
+    botId: 'lead',
+    model: 'deepseek-flash',
+    input: 1,
+    cached: 0,
+    output: 1,
+  })
+  store.deleteBot('lead')
+  expect(store.get().bots.lead).toBeUndefined()
+  expect(store.get().roster).not.toContain('lead')
+  expect(store.get().pending).toEqual([])
+  expect([store.history('lead'), store.range('t1', 1), store.tasksOf('lead', 10)]).toEqual([[], [], []])
+  expect(store.usageRuns(0)).toEqual([])
+  expect(store.sidebar()?.dismissed).toEqual([])
 })

@@ -1,7 +1,7 @@
 import { motion, useIsPresent } from 'motion/react'
 import type { ReactNode } from 'react'
 import { latestVersion, type MiniApp } from '../../shared/miniApp'
-import { dateLabel } from '../chat/chatMessages'
+import { dateLabel } from '../timeLabel'
 import { Icon, type IconName } from '../ui/Icon'
 import { EASE_SHARP } from '../ui/motion'
 import { MiniAppTile } from './MiniAppTile'
@@ -40,13 +40,11 @@ function Sheet({ label, onClose, children }: SheetProps) {
         className="absolute inset-x-0 bottom-0 overflow-hidden rounded-t-xl bg-side"
       >
         {children}
-        <button
-          type="button"
-          onClick={onClose}
-          className="block h-[54px] w-full border-t-8 border-line bg-surface text-lg"
-        >
-          {words.cancel}
-        </button>
+        <div className="px-2.5 pt-1 pb-2.5">
+          <button type="button" onClick={onClose} className="block h-[54px] w-full rounded-lg bg-surface text-lg">
+            {words.cancel}
+          </button>
+        </div>
       </motion.div>
     </div>
   )
@@ -129,12 +127,12 @@ export function VersionsSheet({ app, shown, onPick, onClose }: VersionsProps) {
       <h5 className="px-[18px] pt-3.5 pb-1.5 text-center text-sm text-muted">{words.versionsTitle}</h5>
       <ul className="mx-2.5 max-h-[330px] overflow-y-auto rounded-lg bg-surface">
         {app.versions.toReversed().map((each) => (
-          <li key={each.version} className="border-line [&+&]:border-t">
+          <li key={each.version} className="border-line p-1 [&+&]:border-t">
             <button
               type="button"
               aria-current={each.version === shown}
               onClick={() => onPick(each.version)}
-              className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left leading-snug aria-current:bg-bubble"
+              className="flex w-full items-start gap-2.5 rounded-md px-2 py-1.5 text-left leading-snug aria-current:bg-bubble"
             >
               <span className="w-[26px] shrink-0 pt-px text-sm font-semibold text-soft tabular-nums">
                 v{each.version}

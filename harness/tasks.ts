@@ -4,7 +4,8 @@ import { strings } from '../shared/strings'
 import { newId } from '../shared/newId'
 import { describeError, NoKeyError } from './describeError'
 import { historyTools } from './historyTools'
-import type { Mcp } from './mcp'
+import { libraryItems } from './library'
+import { type Mcp, serversOf } from './mcp'
 import { miniAppTools } from './miniApps'
 import { taskSystem } from './prompt'
 import { type ModelChoices, type ModelObject, type RunModel, runModel } from './runModel'
@@ -25,7 +26,7 @@ interface TaskRunnerOptions {
   workspace: Workspace
   getModel: () => ModelObject | null // the main model
   models: ModelChoices
-  getApiKey: () => string | null
+  searchKey: () => string | null
   mcp: Mcp
   skills: Skills
   emit: (event: HarnessEvent) => void
@@ -39,11 +40,21 @@ type NewTask = Pick<Task, 'botId' | 'requestedBy' | 'source' | 'title' | 'flowId
 
 /** Runs tasks in the background, a few at a time; each hands its conclusion to the chat that started it. */
 export function createTaskRunner(options: TaskRunnerOptions) {
-  const { store, workspace, getModel, getApiKey, emit, deliver, limits } = options
+  const { store, workspace, getModel, searchKey, emit, deliver, limits } = options
   const running = new Map<string, AbortController>()
   let waiting: string[] = []
   const publish = (botId: string) => emit({ kind: 'tasks', botId, tasks: taskViews(store, botId) })
-  for (const task of store.unfinishedTasks()) store.saveTask({ ...task, status: 'interrupted', endedAt: Date.now() })
+  for (const task of store.unfinishedTasks()) {
+    store.saveTask({ ...task, status: 'interrupted', endedAt: Date.now() })
+    store.append(task.requestedBy, {
+      kind: 'task-result',
+      taskId: task.id,
+      title: task.title,
+      status: 'failed',
+      text: strings().harness.tasks.interrupted,
+      flowId: task.flowId,
+    })
+  }
 
   function start({ brief, ...fields }: NewTask): Task {
     const status = running.size < limits().runningTasks ? 'running' : 'waiting'
@@ -104,12 +115,12 @@ export function createTaskRunner(options: TaskRunnerOptions) {
     const run = main && runModel(main, task.model, options.models)
     try {
       if (!run) throw new NoKeyError()
-      const { said, finishReason } = await runTask(task, run, abortSignal)
+      const { closing, finishReason } = await runTask(task, run, abortSignal)
       if (abortSignal.aborted) return endAborted(task.id, abortSignal, run)
-      const conclusion = said.at(-1)
       if (finishReason === 'tool-calls') return finish(task.id, 'failed', outOfSteps(task.id), run)
-      if (!conclusion) return finish(task.id, 'failed', strings().harness.tasks.noConclusion, run)
-      finish(task.id, 'done', resultText(task.id, conclusion, limits().taskResultChars), run)
+      const hasWords = closing !== undefined && /[\p{L}\p{N}]/u.test(closing.text)
+      if (!hasWords) return finish(task.id, 'failed', strings().harness.tasks.noConclusion, run)
+      finish(task.id, 'done', resultText(task.id, closing, limits().taskResultChars), run)
     } catch (error) {
       if (abortSignal.aborted) return endAborted(task.id, abortSignal, run)
       finish(task.id, 'failed', clip(describeError(error).message, limits().taskResultChars), run)
@@ -126,11 +137,11 @@ export function createTaskRunner(options: TaskRunnerOptions) {
   }
 
   async function runTask(task: Task, model: RunModel, abortSignal: AbortSignal) {
-    const mcp = await options.mcp.toolbox()
     const current = limits()
     const state = store.get()
     const bot = state.bots[task.botId]
     if (!bot) throw new Error(strings().harness.unknownBot(task.botId))
+    const mcp = await options.mcp.toolbox(serversOf(bot, options.mcp.configured()))
     const [first] = store.range(task.id, 1, 1)
     const brief = first?.kind === 'from-bot' ? first.text : ''
     const from =
@@ -139,8 +150,6 @@ export function createTaskRunner(options: TaskRunnerOptions) {
         : `来自「${state.bots[task.requestedBy]?.name ?? task.requestedBy}」`
     return runTurn({
       store,
-      workspace,
-      emit,
       botId: task.botId,
       transcriptId: task.id,
       runId: task.id,
@@ -157,7 +166,7 @@ export function createTaskRunner(options: TaskRunnerOptions) {
         ...mcp.tools,
         ...workTools({
           workspace,
-          apiKey: getApiKey,
+          searchKey,
           limits: current,
           onStatus: (text) => updateRunning(task.id, { statusText: text }),
         }),
@@ -168,6 +177,10 @@ export function createTaskRunner(options: TaskRunnerOptions) {
       maxSteps: current.taskSteps,
       silenceSeconds: current.modelSilenceSeconds,
       abortSignal,
+      onEntry: (entry) => {
+        if (entry.kind === 'tool' && entry.name === 'write_file')
+          emit({ kind: 'library', botId: task.botId, library: libraryItems(store, workspace, task.botId) })
+      },
       trace: { title: task.title, inputs: [brief], compaction: null },
       onTrace: (trace) => emit({ kind: 'trace', botId: task.botId, trace }),
     })
@@ -210,7 +223,13 @@ export function createTaskRunner(options: TaskRunnerOptions) {
     publish(task.botId)
   }
 
-  return { start, startRoutine, stop, startWaiting }
+  /** Stops what a bot being deleted still runs or has waiting; its rows go with the bot. */
+  function stopBot(botId: string) {
+    waiting = waiting.filter((id) => store.task(id)?.botId !== botId)
+    for (const [id, controller] of running) if (store.task(id)?.botId === botId) controller.abort()
+  }
+
+  return { start, startRoutine, stop, stopBot, startWaiting }
 }
 
 export type TaskRunner = ReturnType<typeof createTaskRunner>
