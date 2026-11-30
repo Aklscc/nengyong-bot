@@ -177,6 +177,7 @@ function fakeBridge(hasModel = true): NengyongBotBridge {
     answerSkillOffer: vi.fn(async () => {}),
     answerDutyOffer: vi.fn(async () => {}),
     setDutyReview: vi.fn(async () => {}),
+    ignoreAsk: vi.fn(async () => {}),
     uploadSkill: vi.fn(async () => null),
     answerSkillUpload: vi.fn(async () => {}),
     removeSkills: vi.fn(async () => {}),

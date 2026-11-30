@@ -350,6 +350,21 @@ export function createHarness(options: HarnessOptions) {
     },
     setDutyReview: (botId: string, isOn: boolean) => setReview(store, emit, botId, isOn),
     /**
+     * The user lets an ask in this bot's chat go without answering it: it stops waiting, and the bot reads that at its
+     * next turn, it is not woken for it. isIgnored false takes that back.
+     */
+    ignoreAsk(botId: string, seq: number, isIgnored: boolean) {
+      if (!isIgnored) {
+        store.unignoreAsk(botId, seq)
+        options.emit({ kind: 'unignored', botId, seq })
+        options.emit({ kind: 'decisions', botId, count: store.decisionCount(botId) })
+        return
+      }
+      if (!store.decisions(botId).some((decision) => decision.seq === seq))
+        throw new Error(strings().harness.askNotWaiting)
+      emit({ kind: 'entry', botId, entry: store.append(botId, { kind: 'ask-ignored', ask: seq }) })
+    },
+    /**
      * Stops the turn the user saw running, keeping what it wrote so far; a stop that comes after that turn ended leaves
      * the next one alone. Messages queued behind it still get their turn.
      */
@@ -366,9 +381,13 @@ export function createHarness(options: HarnessOptions) {
 
 const modelName = (model: ModelObject | null) => (model === null ? strings().harness.chat.noModel : modelIdOf(model))
 
-/** An entry that can change which asks of a chat wait on the user: an ask, an answer to a card, a user message. */
+/** An entry that can change which asks of a chat wait on the user: an ask, an answer to a card, an ignore, a user message. */
 function settlesOrAsks(entry: Entry): boolean {
   return (
-    entry.kind === 'user' || entry.kind === 'duty-answer' || entry.kind === 'skill-answer' || askOf(entry) !== undefined
+    entry.kind === 'user' ||
+    entry.kind === 'duty-answer' ||
+    entry.kind === 'skill-answer' ||
+    entry.kind === 'ask-ignored' ||
+    askOf(entry) !== undefined
   )
 }

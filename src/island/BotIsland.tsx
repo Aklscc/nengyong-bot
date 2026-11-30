@@ -1,12 +1,20 @@
+import { AnimatePresence } from 'motion/react'
 import { type ReactNode, useMemo, useRef, useState } from 'react'
 import type { Bot } from '../../shared/bot'
 import { type Entry, isUnfinished, type TaskView } from '../../shared/bridge'
 import type { ContextView, Trace } from '../../shared/debug'
+import type { Decision } from '../../shared/decisions'
 import type { Flow } from '../../shared/flow'
+import { askTitle } from '../askLabels'
+import type { Decisions } from '../useDecisions'
 import { useAutoDismiss } from '../ui/useAutoDismiss'
 import { useFlash } from '../ui/useFlash'
+import { useKeyDown } from '../ui/useKeyDown'
 import { useLightDismiss } from '../ui/useLightDismiss'
 import { type Navigation, useNavigation } from '../NavigationContext'
+import { AskCard } from './AskCard'
+import { AskDialog } from './AskDialog'
+import { AsksTail } from './AsksTail'
 import { contextTokens, liveTokens } from './contextTokens'
 import { DebugCard, type DebugTab } from './DebugCard'
 import { DetailCard } from './DetailCard'
@@ -27,6 +35,7 @@ const NOTICE_MS: Record<Notice['kind'], number> = {
   remembered: 3200,
   compacted: 3200,
   'out-of-steps': 5000,
+  ask: 6000,
 }
 
 interface Props {
@@ -42,6 +51,9 @@ interface Props {
   notice: Notice | undefined // the first of the queue; it waits while the island is open
   onDismissNotice: (id: number) => void
   onDebugChange: (isDebug: boolean) => void
+  decisions: Decisions // what waits on the user in this chat: a tail on the resting island, a card once opened
+  accent?: string // the colour of the user's bubbles, on a card looked at in full
+  onAnswerDuty?: (offer: string, isAccepted: boolean, isReviewOn: boolean) => Promise<void>
 }
 
 interface View {
@@ -49,20 +61,44 @@ interface View {
   content: ReactNode
 }
 
-/** The island of one bot's chat: its level at rest, its background tasks, news as it comes, the details on a click. */
+type AskNotice = Extract<Notice, { kind: 'ask' }>
+
+/**
+ * The island of one bot's chat: its level at rest, its background tasks, news as it comes, the details on a click, and
+ * what waits on the user: told after the bot at rest, one ask at a time once opened.
+ */
 export function BotIsland(props: Props) {
   const { bot, bots, entries, tasks, flows, isBusy, isDebug, context, traces, notice, onDismissNotice, onDebugChange } =
     props
+  const { decisions, accent, onAnswerDuty } = props
   const navigation = useNavigation()
   const [isExpanded, setIsExpanded] = useState(false)
   const [tab, setTab] = useState<DebugTab>('context')
   const [toggledDebug, flashToggledDebug] = useFlash<boolean>() // what debug mode was just turned to
+  const [settledBotId, flashAllSettled] = useFlash<string>() // the bot whose last ask was just answered
+  const [looking, setLooking] = useState<{ botId: string; seq: number } | null>(null) // a card in full, in a dialog
   const ref = useRef<HTMLDivElement>(null)
   const trust = useMemo(() => trustOf(entries), [entries])
   const running = tasks.filter(isUnfinished)
-  const shownNotice = isExpanded || toggledDebug !== undefined ? undefined : notice
-  useAutoDismiss(shownNotice?.id, shownNotice ? NOTICE_MS[shownNotice.kind] : 0, onDismissNotice)
-  useLightDismiss(ref, isExpanded, () => setIsExpanded(false))
+  const { pending, shown, ignored } = decisions
+  const looked = looking?.botId === bot.id ? pending.find(({ seq }) => seq === looking.seq) : undefined
+  const isAllSettled = settledBotId === bot.id
+  const isIgnoredLast = ignored !== undefined && pending.length === 0
+  const isHeld = isExpanded || shown !== undefined || isAllSettled || isIgnoredLast || toggledDebug !== undefined
+  const shownNotice = isHeld ? undefined : notice
+  // a new ask of another chat, or one no longer waiting, has nothing to show: it goes at once
+  const isGone =
+    shownNotice?.kind === 'ask' && (shownNotice.botId !== bot.id || !pending.some(({ seq }) => seq === shownNotice.seq))
+  useAutoDismiss(shownNotice?.id, shownNotice && !isGone ? NOTICE_MS[shownNotice.kind] : 0, onDismissNotice)
+  useLightDismiss(ref, isExpanded || shown !== undefined, () => {
+    setIsExpanded(false)
+    decisions.show(null)
+  })
+  useKeyDown(shown !== undefined, (event) => {
+    const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
+    const next = step && pending[pending.findIndex(({ seq }) => seq === shown?.seq) + step]
+    if (next) decisions.show(next.seq)
+  })
 
   const toggleDebug = (isOn: boolean) => {
     onDebugChange(isOn)
@@ -76,6 +112,46 @@ export function BotIsland(props: Props) {
   const expand = () => openOn('context')
   const openTrace = () => openOn('trace')
   const chatTrace = traces.find((trace) => trace.id === bot.id)
+  // onReach: on a card that opened by itself, reaching for it keeps it open; the same wrapper either way, so the
+  // button under the pointer stays the one clicked
+  const askCard = (decision: Decision, onReach?: () => void) => (
+    // biome-ignore lint/a11y/noStaticElementInteractions: reaching for a card is no control of its own; its buttons are
+    <div onPointerEnter={onReach} onFocus={onReach}>
+      <AskCard
+        decision={decision}
+        pending={pending}
+        bots={bots}
+        onShow={decisions.show}
+        onAnswer={(answer) => {
+          if (decisions.answer(decision.seq, answer) && pending.length === 1) flashAllSettled(bot.id)
+        }}
+        onLook={() => {
+          decisions.show(null)
+          setLooking({ botId: bot.id, seq: decision.seq })
+        }}
+        onIgnore={() => decisions.ignore(decision.seq)}
+        onUndo={ignored && decisions.undoIgnore}
+      />
+    </div>
+  )
+  const newAsk = ({ id, botId, seq }: AskNotice): View | undefined => {
+    const decision = botId === bot.id ? pending.find((candidate) => candidate.seq === seq) : undefined
+    const keep = () => {
+      decisions.show(seq)
+      onDismissNotice(id)
+    }
+    return decision && { key: `ask-${seq}`, content: askCard(decision, keep) }
+  }
+  const tail = <AsksTail pending={pending} bots={bots} onOpen={decisions.show} />
+  const withTail = ({ key, content }: View): View => ({
+    key,
+    content: (
+      <span className="flex items-center">
+        {content}
+        {tail}
+      </span>
+    ),
+  })
 
   const view = (): View => {
     if (toggledDebug !== undefined) {
@@ -97,7 +173,11 @@ export function BotIsland(props: Props) {
       const card = { bot, trust, flowCount: flows.length, onOpenFlows: openFlows, onDebugChange: toggleDebug }
       return { key: 'detail', content: <DetailCard {...card} /> }
     }
-    const actions = { ...navigation, bot, bots, onDismissNotice, onOpenTrace: openTrace }
+    if (shown) return { key: `ask-${shown.seq}`, content: askCard(shown) }
+    if (isAllSettled)
+      return { key: 'all-settled', content: <NoticeRow icon="check" title={strings().island.asks.allDone} /> }
+    if (ignored && pending.length === 0) return ignoredView(ignored, bots, decisions.undoIgnore)
+    const actions = { ...navigation, bot, bots, onDismissNotice, onOpenTrace: openTrace, onAsk: newAsk }
     const news = shownNotice && noticeView(shownNotice, actions)
     if (news) return news
     if (isDebug && isBusy) {
@@ -106,32 +186,66 @@ export function BotIsland(props: Props) {
       const tokens = liveTokens(live, context)
       const fill = context && tokens !== undefined ? { tokens, windowTokens: context.windowTokens } : undefined
       const busy = { bot, trust, step, maxSteps: live?.maxSteps, fill }
-      return { key: 'busy', content: <BusyRow {...busy} onClick={openTrace} /> }
+      return withTail({ key: 'busy', content: <BusyRow {...busy} onClick={openTrace} /> })
     }
     const fill =
       isDebug && context ? { tokens: contextTokens(context).total, windowTokens: context.windowTokens } : undefined
     if (running.length)
-      return {
+      return withTail({
         key: 'tasks',
         content: <TasksRow bot={bot} trust={trust} tasks={running} fill={fill} onClick={expand} />,
-      }
-    return { key: 'idle', content: <IdleRow bot={bot} trust={trust} fill={fill} onClick={expand} /> }
+      })
+    return withTail({ key: 'idle', content: <IdleRow bot={bot} trust={trust} fill={fill} onClick={expand} /> })
   }
   const { key, content } = view()
 
   return (
     <div ref={ref}>
       <Island view={key}>{content}</Island>
+      <AnimatePresence>
+        {looked && (
+          <AskDialog
+            decision={looked}
+            bot={bot}
+            bots={bots}
+            accent={accent}
+            onAnswerDuty={onAnswerDuty}
+            onClose={() => setLooking(null)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   )
 }
 
+/** The last ask waiting was just ignored: the island says so, with a way back, for as long as that way stays open. */
+function ignoredView(decision: Decision, bots: Bot[], onUndo: () => void): View {
+  const words = strings().island.asks
+  return {
+    key: `ignored-${decision.seq}`,
+    content: (
+      <NoticeRow icon="eyeOff" tone="quiet" title={words.ignored} detail={askTitle(decision.ask, bots)}>
+        <button
+          type="button"
+          onClick={onUndo}
+          className="rounded-full bg-white/20 px-2.5 text-xs leading-[22px] font-semibold"
+        >
+          {words.undo}
+        </button>
+      </NoticeRow>
+    ),
+  }
+}
+
 type NoticeActions = Pick<Props, 'bot' | 'bots' | 'onDismissNotice'> &
-  Pick<Navigation, 'openBot' | 'openFlow' | 'openSkill'> & { onOpenTrace: () => void }
+  Pick<Navigation, 'openBot' | 'openFlow' | 'openSkill'> & {
+    onOpenTrace: () => void
+    onAsk: (notice: AskNotice) => View | undefined // the card of an ask still waiting in this chat
+  }
 
 function noticeView(
   notice: Notice,
-  { bot, bots, onDismissNotice, openBot, openFlow, openSkill, onOpenTrace }: NoticeActions,
+  { bot, bots, onDismissNotice, openBot, openFlow, openSkill, onOpenTrace, onAsk }: NoticeActions,
 ): View | undefined {
   const key = `notice-${notice.id}`
   switch (notice.kind) {
@@ -252,6 +366,8 @@ function noticeView(
           </NoticeRow>
         ),
       }
+    case 'ask':
+      return onAsk(notice)
     default:
       return notice satisfies never
   }

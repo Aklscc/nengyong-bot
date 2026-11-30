@@ -41,6 +41,8 @@ export const app: Strings['app'] = {
     stopReply: 'Could not stop the reply',
     stopTask: 'Could not stop the task',
     delete: 'Could not delete',
+    ignoreAsk: 'Could not ignore it',
+    unignoreAsk: 'Could not undo the ignore',
   },
   send: {
     tooLong: (max, length) => `The message is too long: ${max} characters at most, it has ${length}`,

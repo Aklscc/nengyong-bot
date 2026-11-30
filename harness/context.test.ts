@@ -49,6 +49,7 @@ it('keeps the transcript as the model reads it, counted by kind, leaving images 
       'task-result': 0,
       'skill-answer': 0,
       'duty-answer': 0,
+      'ask-ignored': 0,
     },
   })
 })

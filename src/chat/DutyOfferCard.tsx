@@ -13,7 +13,7 @@ interface Props {
 }
 
 /**
- * The duty a bot proposes, opened in the tray: why it is there, its objectives with their key results, what it leaves to
+ * The duty a bot proposes, opened from the island: why it is there, its objectives with their key results, what it leaves to
  * others, and the weekly review, which the user can switch before agreeing. Only the user's click changes the duty.
  */
 export function DutyOfferCard({ offer, accent, onAnswer }: Props) {

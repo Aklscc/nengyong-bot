@@ -22,11 +22,11 @@ export type Message =
   | { kind: 'queued'; text: string } // sent while the bot is busy; its next turn reads it
   | { kind: 'note'; text: string } // grey line across the chat: the time, a task's end, a routine's start, an error, the queued line
   | { kind: 'from-bot'; from: string; text: string } // a request delegated by another bot
-  // a card or a question the bot put to the user, answered in the tray above the message box; outcome: the line it
-  // folds into once it waits no more, null while it waits
+  // a card or a question the bot put to the user, answered on the island; outcome: the line it folds into once it
+  // waits no more, null while it waits
   | { kind: 'ask'; seq: number; ask: Ask; outcome: AskOutcome | null }
 
-/** How an ask ended: what the user picked or did, or that it lapsed; isYes: it went ahead (agreed, installed, answered). */
+/** How an ask ended: what the user picked or did, that they ignored it, or that it lapsed; isYes: it went ahead (agreed, installed, answered). */
 export interface AskOutcome {
   text: string
   isYes: boolean
@@ -66,9 +66,15 @@ function transcriptMessages(entries: Entry[], bot: Bot, bots: Bot[], now: number
   const lastEntry = entries.at(-1)
   const outcomeOf = outcomes(entries, bot, bots, now)
   return entries.flatMap((e): Message[] => {
-    // of the tool records only the asks show, and the answer to one shows on its line
+    // of the tool records only the asks show, and the answer to one, or that it was ignored, shows on its line
     const ask = askOf(e)
-    if (e.kind === 'skill-answer' || e.kind === 'duty-answer' || (e.kind === 'tool' && !ask)) return []
+    if (
+      e.kind === 'skill-answer' ||
+      e.kind === 'duty-answer' ||
+      e.kind === 'ask-ignored' ||
+      (e.kind === 'tool' && !ask)
+    )
+      return []
     const divider: Message[] = e.at - last > GAP_MS ? [{ kind: 'note', text: timeLabel(e.at, now) }] : []
     last = e.at
     switch (e.kind) {
@@ -131,8 +137,10 @@ function outcomes(entries: Entry[], bot: Bot, bots: Bot[], now: number) {
   const agreed = new Map(entries.flatMap((e) => (e.kind === 'duty-answer' ? [[e.offer, e.isAccepted]] : [])))
   const installed = new Map(entries.flatMap((e) => (e.kind === 'skill-answer' ? [[e.offer, e.names]] : [])))
   const picked = new Map(entries.flatMap((e) => (e.kind === 'user' && e.quote ? [[e.quote.seq, e.text]] : [])))
+  const ignored = new Set(entries.flatMap((e) => (e.kind === 'ask-ignored' ? [e.ask] : [])))
   return (seq: number, ask: Ask): AskOutcome | null => {
     if (waiting.has(seq)) return null
+    if (ignored.has(seq)) return { text: words.chat.asks.ignored, isYes: false }
     switch (ask.kind) {
       case 'duty': {
         const isAccepted = agreed.get(ask.offer.offer)

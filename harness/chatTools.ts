@@ -63,7 +63,7 @@ export function chatTools({ botId, store, emit, tasks, limits, models }: ChatCon
   return {
     ask_user: tool({
       description:
-        '要用户拿主意时用：在几个做法里选一个，或者同意了你才能做的事（存流程、让 Bot 离职、要不要补跑……）。问题和选项会贴在用户输入框的上方，用户点一个，就作为一条回复发给你；用户也可能不点、直接打字回你。',
+        '要用户拿主意时用：在几个做法里选一个，或者同意了你才能做的事（存流程、让 Bot 离职、要不要补跑……）。问题和选项会放在聊天顶上的灵动岛里，用户点一个，就作为一条引用这个问题的回复发给你；用户也可能不点、直接打字回你，或者点「忽略」不管它（你下一轮会读到）。',
       inputSchema: z.object({
         question: line(120).describe(
           '一句话的问题，如「今早的日报没跑成，现在补一次吗？」；来龙去脉写在回复里，不写在这',
@@ -79,7 +79,7 @@ export function chatTools({ botId, store, emit, tasks, limits, models }: ChatCon
       execute: async ({ question, answers }) => ({
         question,
         answers,
-        note: '问题已经贴在用户的输入框上方。这一轮到此为止：不要再写问句，也不要在回复里把选项再列一遍，等用户回。',
+        note: '问题已经放到用户面前（聊天顶上的灵动岛里）。这一轮到此为止：不要再写问句，也不要在回复里把选项再列一遍，等用户回。',
       }),
     }),
     remember: tool({

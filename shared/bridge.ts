@@ -57,6 +57,9 @@ export interface NengyongBotBridge {
   // the user's answer to a duty card in botId's chat; isReviewOn: the weekly review, as the card's switch was left. Throws
   // a readable reason once the card is void: answered, replaced by a newer card, or another version agreed meanwhile
   answerDutyOffer: (botId: string, offer: string, isAccepted: boolean, isReviewOn: boolean) => Promise<void>
+  // the user ignores the ask at seq in botId's chat: it stops waiting on them, and the bot is not woken. false takes that
+  // back; throws a readable reason when the ask no longer waits
+  ignoreAsk: (botId: string, seq: number, isIgnored: boolean) => Promise<void>
   setDutyReview: (botId: string, isOn: boolean) => Promise<void> // its weekly review, a routine made the first time it is turned on
   skillFiles: (ref: SkillRef) => Promise<SkillFileView[]> // for the files dialog, SKILL.md first
   skillFile: (ref: SkillRef, path: string) => Promise<string | null> // its text; null when it is not text or too big
@@ -154,6 +157,8 @@ export const Entry = z.discriminatedUnion('kind', [
     botId: z.string(),
     isAccepted: z.boolean(),
   }),
+  // the user ignored the ask at seq `ask` of this chat: it no longer waits on them, and the bot is not woken for it
+  z.object({ ...stamp, kind: z.literal('ask-ignored'), ask: z.number().int() }),
   z.object({
     ...stamp,
     kind: z.literal('tool'),
@@ -190,6 +195,7 @@ export type HarnessEvent =
   | { kind: 'library'; botId: string; library: LibraryItem[] }
   | { kind: 'tasks'; botId: string; tasks: TaskView[] }
   | { kind: 'decisions'; botId: string; count: number } // an ask in its chat came or was answered
+  | { kind: 'unignored'; botId: string; seq: number } // the user took back ignoring the ask at seq: its record is gone
   | { kind: 'models'; botId: string; models: BotModels } // it switched its chat model, or the main model changed
   | { kind: 'context'; botId: string; context: ContextView } // a chat turn starts with it; again once the API has counted it
   | { kind: 'trace'; botId: string; trace: Trace } // a run of this bot (its chat or one of its tasks) moved on

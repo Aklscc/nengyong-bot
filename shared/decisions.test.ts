@@ -46,6 +46,14 @@ const installCard = (seq: number, offer: string, at = NOW) =>
   )
 const question = (seq: number) => tool(seq, 'ask_user', { question: '现在补一次吗？', answers: ['补', '不补'] })
 const user = (seq: number): Entry => ({ seq, at: NOW, kind: 'user', text: '好' })
+const reply = (seq: number, quoted: number): Entry => ({
+  seq,
+  at: NOW,
+  kind: 'user',
+  text: '补',
+  quote: { seq: quoted, text: '现在补一次吗？' },
+})
+const ignored = (seq: number, ask: number): Entry => ({ seq, at: NOW, kind: 'ask-ignored', ask })
 const seqs = (entries: Entry[]) => pendingDecisions(entries, NOW).map((decision) => decision.seq)
 
 it('waits on a duty card until it is answered', () => {
@@ -65,9 +73,18 @@ it('drops an install card once it is answered or too old to install', () => {
   expect(seqs([installCard(1, 'k1', NOW - SKILL_OFFER_TTL_MS)])).toEqual([])
 })
 
-it('waits on a question until the user writes anything after it', () => {
+it('waits on a question until the user writes after it without replying to something else', () => {
   expect(seqs([user(1), question(2)])).toEqual([2])
   expect(seqs([question(1), user(2)])).toEqual([])
+})
+
+it('settles only the question a reply quotes, leaving the others waiting', () => {
+  expect(seqs([question(1), question(2), reply(3, 2)])).toEqual([1])
+  expect(seqs([question(1), question(2), reply(3, 2), reply(4, 1)])).toEqual([])
+})
+
+it('stops waiting on an ask the user ignored, whatever kind it is', () => {
+  expect(seqs([question(1), dutyCard(2, 'd1'), installCard(3, 'k1'), ignored(4, 1), ignored(5, 2)])).toEqual([3])
 })
 
 it('lists the asks oldest first whatever order the entries come in', () => {

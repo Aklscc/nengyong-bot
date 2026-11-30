@@ -19,6 +19,7 @@ export const debug = {
       'task-result': '任务结论',
       'skill-answer': '技能确认',
       'duty-answer': '职责确认',
+      'ask-ignored': '忽略记录',
       'from-bot': '委托',
       routine: '例行任务',
     },

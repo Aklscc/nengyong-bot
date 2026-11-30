@@ -176,3 +176,16 @@ describe('islandNotices in debug mode', () => {
     expect(run(report({ ...ended, id: 't1' }), report(ended, undefined, 'secretary')).queue).toEqual([])
   })
 })
+
+it('opens the island on what the open bot just put to the user, not on what another bot asks', () => {
+  const asked: Entry = {
+    seq: 2,
+    at: AT,
+    kind: 'tool',
+    name: 'ask_user',
+    input: {},
+    output: { question: '现在补一次吗？', answers: ['补', '不补'] },
+  }
+  expect(run(arrive('chief', asked, [user(1)])).queue).toEqual([{ kind: 'ask', id: 1, botId: 'chief', seq: 2 }])
+  expect(kinds(run(arrive('writer', asked, [user(1)])))).toEqual([])
+})

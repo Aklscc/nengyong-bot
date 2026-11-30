@@ -185,6 +185,8 @@ export function createHandlers({ home, dataDir, store, emit, window, onLanguageC
         z.boolean().parse(isReviewOn),
       ),
     setDutyReview: (botId, isOn) => harness.setDutyReview(BotId.parse(botId), z.boolean().parse(isOn)),
+    ignoreAsk: (botId, seq, isIgnored) =>
+      harness.ignoreAsk(BotId.parse(botId), z.number().int().min(1).parse(seq), z.boolean().parse(isIgnored)),
     uploadSkill: async (botId, kind) => {
       const id = BotId.parse(botId)
       const picked = await pickSkill(window(), SkillUploadKind.parse(kind))

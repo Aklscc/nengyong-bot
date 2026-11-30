@@ -25,7 +25,7 @@ interface Props {
   onQuote: (seq: number, text: string) => void
   onSelection: (event: SelectionEvent) => void
   onDelete: (seq: number) => void
-  onOpenAsk: (seq: number) => void // shows a card or a question in the tray above the message box
+  onOpenAsk: (seq: number) => void // shows a card or a question opened on the island
 }
 
 // Keyed by bot: the thread fades in on switch; only messages added after mount slide up.

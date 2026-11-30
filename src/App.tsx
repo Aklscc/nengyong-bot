@@ -180,7 +180,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                 thumbUrl={thumbUrl}
                 viewing={viewing}
                 drafts={drafts}
-                island={
+                island={(decisions) => (
                   <BotIsland
                     bot={bot}
                     bots={bots}
@@ -194,13 +194,16 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                     notice={notices.current}
                     onDismissNotice={notices.dismiss}
                     onDebugChange={(isDebug) => setPreferences((current) => ({ ...current, isDebug }))}
+                    decisions={decisions}
+                    accent={preferences.accent === 'bot' ? bot.color : undefined}
+                    onAnswerDuty={(offer, isAccepted, isReviewOn) =>
+                      bridge.answerDutyOffer(bot.id, offer, isAccepted, isReviewOn)
+                    }
                   />
-                }
+                )}
                 isPanelOpen={panelOpen}
                 onTogglePanel={() => setPanelOpen((isOpen) => !isOpen)}
-                onAnswerDuty={(offer, isAccepted, isReviewOn) =>
-                  bridge.answerDutyOffer(bot.id, offer, isAccepted, isReviewOn)
-                }
+                onIgnoreAsk={(seq, isIgnored) => harness.ignoreAsk(bot.id, seq, isIgnored)}
                 onUploadSkill={(kind) => {
                   panelNav.openSkills()
                   void skillUpload?.pick(kind)

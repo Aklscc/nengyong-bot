@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -6,6 +6,8 @@ import { MAIN_BOT } from '../../shared/bot'
 import type { Entry } from '../../shared/bridge'
 import type { ContextView, Trace } from '../../shared/debug'
 import { type Navigation, NavigationContext } from '../NavigationContext'
+import type { Decision } from '../../shared/decisions'
+import type { Decisions } from '../useDecisions'
 import { BotIsland } from './BotIsland'
 
 afterEach(cleanup)
@@ -32,6 +34,7 @@ const context: ContextView = {
       'task-result': 0,
       'skill-answer': 0,
       'duty-answer': 0,
+      'ask-ignored': 0,
       tool: 0,
     },
   },
@@ -82,6 +85,16 @@ const remembered: Entry = {
   output: { saved: 'm1' },
 }
 
+const NOTHING_WAITS: Decisions = {
+  pending: [],
+  shown: undefined,
+  ignored: undefined,
+  show: vi.fn(),
+  answer: vi.fn(() => true),
+  ignore: vi.fn(),
+  undoIgnore: vi.fn(),
+}
+
 function island(props: Partial<ComponentProps<typeof BotIsland>> = {}, navigation: Partial<Navigation> = {}) {
   const value = {
     openBot: vi.fn(),
@@ -105,6 +118,7 @@ function island(props: Partial<ComponentProps<typeof BotIsland>> = {}, navigatio
       notice={undefined}
       onDismissNotice={vi.fn()}
       onDebugChange={vi.fn()}
+      decisions={NOTHING_WAITS}
       {...props}
     />,
     { wrapper: ({ children }) => <NavigationContext value={value}>{children}</NavigationContext> },
@@ -128,6 +142,7 @@ it('shows how much context the chat sends, in debug mode only', () => {
       notice={undefined}
       onDismissNotice={vi.fn()}
       onDebugChange={vi.fn()}
+      decisions={NOTHING_WAITS}
     />,
   )
   expect(screen.queryByText('上下文')).not.toBeInTheDocument()
@@ -192,6 +207,7 @@ it('opens on the context again once the turn it was opened on is over', async ()
       notice={undefined}
       onDismissNotice={vi.fn()}
       onDebugChange={vi.fn()}
+      decisions={NOTHING_WAITS}
     />,
   )
   await user.click(await screen.findByRole('button', { name: /CEO/ }))
@@ -252,4 +268,56 @@ it('opens a learned flow in the chat of the bot that learned it, whichever chat 
   await userEvent.click(screen.getByRole('button', { name: /学会了新流程\s*周报汇总\s*\+5 经验/ }))
   expect(openBot).toHaveBeenCalledWith('secretary')
   expect(openFlow).toHaveBeenCalledWith('f1')
+})
+
+const asking = (seq: number): Decision => ({
+  seq,
+  at: 0,
+  ask: { kind: 'question', question: { question: `第 ${seq} 件要不要做？`, answers: ['做', '不做'] } },
+})
+
+it('says after the bot how many asks wait, and opens on the oldest', async () => {
+  const user = userEvent.setup()
+  const show = vi.fn()
+  island({ isDebug: false, decisions: { ...NOTHING_WAITS, pending: [asking(4), asking(9)], show } })
+  await user.click(screen.getByRole('button', { name: '2 件等你决定' }))
+  expect(show).toHaveBeenCalledWith(4)
+})
+
+it('pages through the asks waiting with its arrows and the arrow keys', async () => {
+  const user = userEvent.setup()
+  const show = vi.fn()
+  const pending = [asking(4), asking(9)]
+  island({ isDebug: false, decisions: { ...NOTHING_WAITS, pending, shown: pending[0], show } })
+  expect(screen.getByText('第 4 件要不要做？')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '上一件' })).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: '下一件' }))
+  await user.keyboard('{ArrowRight}')
+  expect(show.mock.calls).toEqual([[9], [9]])
+})
+
+it('opens on a new ask of its own chat, and lets one of another chat go unseen', async () => {
+  const onDismissNotice = vi.fn()
+  const decisions = { ...NOTHING_WAITS, pending: [asking(4)] }
+  const { rerender } = island({ isDebug: false, decisions, notice: { kind: 'ask', id: 7, botId: MAIN_BOT.id, seq: 4 } })
+  expect(screen.getByRole('button', { name: '忽略' })).toBeInTheDocument()
+  rerender(
+    <BotIsland
+      bot={MAIN_BOT}
+      bots={[MAIN_BOT]}
+      entries={[]}
+      tasks={[]}
+      flows={[]}
+      isBusy={false}
+      isDebug={false}
+      context={context}
+      traces={[]}
+      notice={{ kind: 'ask', id: 8, botId: 'writer', seq: 4 }}
+      onDismissNotice={onDismissNotice}
+      onDebugChange={vi.fn()}
+      decisions={decisions}
+    />,
+  )
+  await waitFor(() => expect(screen.queryByRole('button', { name: '忽略' })).not.toBeInTheDocument())
+  await waitFor(() => expect(onDismissNotice).toHaveBeenCalledWith(8))
 })

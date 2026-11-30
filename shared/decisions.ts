@@ -52,14 +52,20 @@ export interface Decision {
 
 /**
  * The asks of one chat still waiting on the user, oldest first: a duty card not answered and not followed by another
- * for the same bot, an install card not answered and still young enough to install, a question the user has written
- * nothing after. Entries may come in any order.
+ * for the same bot, an install card not answered and still young enough to install, a question the user has neither
+ * replied to nor written anything after that replies to nothing else. An ask the user ignored waits no more. Entries may
+ * come in any order.
  */
 export function pendingDecisions(entries: Entry[], now: number): Decision[] {
   const answered = new Set(
     entries.flatMap((entry) => (entry.kind === 'duty-answer' || entry.kind === 'skill-answer' ? [entry.offer] : [])),
   )
-  const lastUserSeq = Math.max(0, ...entries.flatMap((entry) => (entry.kind === 'user' ? [entry.seq] : [])))
+  const ignored = new Set(entries.flatMap((entry) => (entry.kind === 'ask-ignored' ? [entry.ask] : [])))
+  const replied = new Set(entries.flatMap((entry) => (entry.kind === 'user' && entry.quote ? [entry.quote.seq] : [])))
+  const lastPlainSeq = Math.max(
+    0,
+    ...entries.flatMap((entry) => (entry.kind === 'user' && !entry.quote ? [entry.seq] : [])),
+  )
   const asks = entries
     .flatMap((entry) => {
       const ask = askOf(entry)
@@ -69,13 +75,14 @@ export function pendingDecisions(entries: Entry[], now: number): Decision[] {
   const latestDutyCard = (botId: string) =>
     asks.findLast(({ ask }) => ask.kind === 'duty' && ask.offer.botId === botId)?.seq
   return asks.filter(({ seq, at, ask }) => {
+    if (ignored.has(seq)) return false
     switch (ask.kind) {
       case 'duty':
         return !answered.has(ask.offer.offer) && latestDutyCard(ask.offer.botId) === seq
       case 'skill':
         return !answered.has(ask.offer.offer) && now - at < SKILL_OFFER_TTL_MS
       case 'question':
-        return seq > lastUserSeq
+        return seq > lastPlainSeq && !replied.has(seq)
       default:
         return ask satisfies never
     }

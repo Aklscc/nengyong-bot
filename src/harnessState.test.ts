@@ -332,3 +332,13 @@ it('drops deleted messages and falls back to the last reply left as the preview'
   expect(state.chief.entries.map((entry) => entry.seq)).toEqual([2])
   expect(state.chief.preview).toBe('b')
 })
+
+it('drops the record of an ignored ask once the user takes the ignore back', () => {
+  const state = run([
+    { kind: 'entry', botId: 'chief', entry: user(1, 'a') },
+    { kind: 'entry', botId: 'chief', entry: { seq: 2, at: 0, kind: 'ask-ignored', ask: 1 } },
+    { kind: 'entry', botId: 'chief', entry: { seq: 3, at: 0, kind: 'ask-ignored', ask: 9 } },
+    { kind: 'unignored', botId: 'chief', seq: 1 },
+  ])
+  expect(state.chief.entries.map((entry) => entry.seq)).toEqual([1, 3])
+})

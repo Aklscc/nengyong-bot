@@ -33,6 +33,7 @@ const DEVICE_EVENTS: ReadonlySet<HarnessEvent['kind']> = new Set([
   'library',
   'tasks',
   'decisions',
+  'unignored',
   'models',
   'error',
 ])

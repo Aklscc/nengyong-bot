@@ -139,9 +139,12 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
                     thumbUrl={thumbUrl}
                     viewing={viewing}
                     drafts={drafts}
-                    island={<PhoneTitle bot={bot} entries={thread.entries} />}
+                    island={(decisions) => (
+                      <PhoneTitle bot={bot} bots={sidebar.bots} entries={thread.entries} decisions={decisions} />
+                    )}
                     isPanelOpen={false}
                     onTogglePanel={() => setIsPanelOpen(true)}
+                    onIgnoreAsk={(seq, isIgnored) => harness.ignoreAsk(bot.id, seq, isIgnored)}
                   />
                   <IconButton
                     icon="arrowLeft"

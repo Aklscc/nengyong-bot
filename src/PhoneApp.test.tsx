@@ -95,6 +95,15 @@ it('puts the edit of a docked mini app into the message box of its bot when aske
   expect(screen.getByRole('textbox')).toHaveTextContent('把「收入汇总」改一下：')
 })
 
+it('counts what waits beside the title, and drops the card to answer it below', async () => {
+  renderPhone()
+  await userEvent.click(screen.getByRole('button', { name: /旅行计划/ }))
+  await userEvent.click(screen.getByRole('button', { name: '1 件等你决定' }))
+  await userEvent.click(screen.getByRole('button', { name: '先不订' }))
+  expect(screen.queryByRole('button', { name: '先不订' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '1 件等你决定' })).not.toBeInTheDocument()
+})
+
 it('shows the panel as a sheet, with the name and the look not to be changed', async () => {
   renderPhone()
   await userEvent.click(screen.getByRole('button', { name: /GitHub 数据日报/ }))

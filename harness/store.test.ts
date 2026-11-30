@@ -355,6 +355,35 @@ it('deletes only messages of that chat, leaving the tool records the panel reads
   expect(store.toolEntries('chief', 'write_file')).toHaveLength(1)
 })
 
+const askUser = {
+  kind: 'tool',
+  name: 'ask_user',
+  input: {},
+  output: { question: '补吗？', answers: ['补', '不补'] },
+} as const
+
+it('counts a question until the user replies to it or writes without replying to something else, or ignores it', () => {
+  const store = createStore(file)
+  store.append('chief', askUser)
+  store.append('chief', askUser)
+  store.append('chief', askUser)
+  expect(store.decisionCount('chief')).toBe(3)
+  store.append('chief', { kind: 'user', text: '补', quote: { seq: 2, text: '补吗？' } })
+  store.append('chief', { kind: 'ask-ignored', ask: 3 })
+  expect(store.decisions('chief').map((decision) => decision.seq)).toEqual([1])
+  store.append('chief', { kind: 'user', text: '都不用了' })
+  expect(store.decisionCount('chief')).toBe(0)
+})
+
+it('takes an ignore back: the ask waits again and the record is gone from every read', () => {
+  const store = createStore(file)
+  store.append('chief', askUser)
+  store.append('chief', { kind: 'ask-ignored', ask: 1 })
+  store.unignoreAsk('chief', 1)
+  expect(store.decisionCount('chief')).toBe(1)
+  expect(store.history('chief').map((entry) => entry.kind)).toEqual(['tool'])
+})
+
 it('keeps deletions across a reopen', () => {
   const store = createStore(file)
   store.append('chief', { kind: 'user', text: 'a' })

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { Entry } from '../../shared/bridge'
+import { askOf } from '../../shared/decisions'
 import { FlowSaved } from '../../shared/flow'
 import type { Trace } from '../../shared/debug'
 import { fieldOf } from './changes'
@@ -13,6 +14,7 @@ export type Notice =
   | { kind: 'level-up'; id: number; botId: string; from: number; level: number } // from: one entry can jump several levels
   | { kind: 'learned'; id: number; botId: string; flowId: string; name: string; isNew: boolean; points: number } // the open bot saved a flow; botId: the chat may change before it shows
   | { kind: 'skill-learned'; id: number; botId: string; names: string[] } // the user installed skills from the open chat's card; botId: whose they are
+  | { kind: 'ask'; id: number; botId: string; seq: number } // the open bot put a card or a question to the user: the island opens on it for a moment; botId: the chat may change before it shows
   // debug mode only, about the open bot's chat
   | { kind: 'remembered'; id: number; text: string }
   | { kind: 'compacted'; id: number; folded: number }
@@ -73,6 +75,7 @@ function newsOf(entry: Entry, botId: string, isDebug: boolean, points: number): 
   if (entry.kind === 'skill-answer')
     return entry.names.length ? [{ kind: 'skill-learned', botId: entry.botId, names: entry.names }] : []
   if (entry.kind !== 'tool') return []
+  if (askOf(entry)) return [{ kind: 'ask', botId, seq: entry.seq }]
   if (entry.name === 'save_flow') {
     const saved = SavedFlow.safeParse(entry)
     if (!saved.success) return [] // the save failed: its output is the error

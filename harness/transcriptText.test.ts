@@ -43,6 +43,15 @@ it('tells the model a task result is not from the user and where its run is reco
   })
 })
 
+it('tells the model which of its asks the user ignored, and that it was not the user writing', () => {
+  const [message] = toMessages('chief', [{ ...stamp, kind: 'ask-ignored', ask: 7 }], state, emptyLibrary())
+  expect(message).toEqual({
+    role: 'user',
+    content:
+      '（系统记录，不是用户发的）用户忽略了你在 chief#7 放到他面前的那件事：没有选，也不用再等他；除非情况变了，别再问同一件。',
+  })
+})
+
 it('names attached files by their library path and sends the images that are still there as images', () => {
   const library = emptyLibrary()
   library.write('uploads/a/图.png', new Uint8Array([1, 2]))

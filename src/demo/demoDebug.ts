@@ -78,6 +78,7 @@ export function demoContext(entries: Entry[]): ContextView {
         'task-result': kinds('task-result'),
         'skill-answer': kinds('skill-answer'),
         'duty-answer': kinds('duty-answer'),
+        'ask-ignored': kinds('ask-ignored'),
         tool: kinds('tool'),
       },
     },

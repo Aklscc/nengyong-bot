@@ -22,6 +22,7 @@ export const debug: Strings['debug'] = {
       'task-result': 'Task results',
       'skill-answer': 'Skill answers',
       'duty-answer': 'Duty answers',
+      'ask-ignored': 'Ignored asks',
       'from-bot': 'Handed over',
       routine: 'Routines',
     },

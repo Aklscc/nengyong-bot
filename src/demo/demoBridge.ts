@@ -61,6 +61,7 @@ type Said =
   | { kind: 'tool'; name: string; input: unknown; output: unknown }
   | { kind: 'skill-answer'; offer: string; botId: string; names: string[] }
   | { kind: 'duty-answer'; offer: string; botId: string; isAccepted: boolean }
+  | { kind: 'ask-ignored'; ask: number }
 type SentFrom = { id: string; name: string; version: number; isSentByApp: boolean }
 const MINI_APP_REPLY = words.miniAppReply
 const webOnly = () => Promise.reject(new Error(words.webOnly))
@@ -302,6 +303,14 @@ export function createDemoBridge(): NengyongBotBridge {
       append(botId, { kind: 'duty-answer', offer: offerId, botId: offer.botId, isAccepted })
       if (isAccepted) agreeDuty(offer, isReviewOn)
       append(botId, { kind: 'bot', text: isAccepted ? words.dutyAgreed : words.dutyDeclined })
+    },
+    async ignoreAsk(botId, seq, isIgnored) {
+      const known = transcripts.get(botId) ?? []
+      if (isIgnored) return append(botId, { kind: 'ask-ignored', ask: seq })
+      const kept = known.filter((entry) => entry.kind !== 'ask-ignored' || entry.ask !== seq)
+      transcripts.set(botId, kept)
+      emit({ kind: 'unignored', botId, seq })
+      emit({ kind: 'decisions', botId, count: pendingDecisions(kept, Date.now()).length })
     },
     async setDutyReview(botId, isOn) {
       const panel = panels.get(botId) ?? EMPTY_PANEL

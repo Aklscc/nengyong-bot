@@ -28,6 +28,8 @@ export function useHarness(bridge: NengyongBotBridge, options: Options) {
   const [threads, dispatch] = useReducer(harnessState, {})
   const [limits, setLimits] = useState(DEFAULT_LIMITS)
   const loaded = useRef(new Set<string>())
+  // by botId#seq, the last ignoreAsk call: the next one waits for it, so an undo never reaches the harness before the ignore
+  const ignoreCalls = useRef(new Map<string, Promise<boolean>>())
 
   // failures with no bot of their own are shown in the conversation that is open
   const reportFailure = (what: string, error: unknown) =>
@@ -74,6 +76,7 @@ export function useHarness(bridge: NengyongBotBridge, options: Options) {
       case 'library':
       case 'tasks':
       case 'decisions':
+      case 'unignored':
       case 'models':
       case 'context':
         return dispatch(event)
@@ -190,6 +193,26 @@ export function useHarness(bridge: NengyongBotBridge, options: Options) {
         () => dispatch({ kind: 'deleted', botId, seqs }),
         (error) => dispatch({ kind: 'error', botId, message: failureOf(strings().app.failures.delete, error) }),
       )
+    },
+    /**
+     * False once it failed, and the thread says why. Taking an ignore back shows the ask waiting again at once; the
+     * harness agrees a moment later, on every device.
+     */
+    ignoreAsk(botId: string, seq: number, isIgnored: boolean): Promise<boolean> {
+      if (!isIgnored) dispatch({ kind: 'unignored', botId, seq })
+      const ref = `${botId}#${seq}`
+      const failure = isIgnored ? strings().app.failures.ignoreAsk : strings().app.failures.unignoreAsk
+      const call = (ignoreCalls.current.get(ref) ?? Promise.resolve(true))
+        .then(() => bridge.ignoreAsk(botId, seq, isIgnored))
+        .then(
+          () => true,
+          (error) => {
+            dispatch({ kind: 'error', botId, message: failureOf(failure, error) })
+            return false
+          },
+        )
+      ignoreCalls.current.set(ref, call)
+      return call
     },
     /** False when the message is refused before anything is sent; the thread shows why. */
     send(botId: string, text: string, files: File[], quoteSeq: number | null, miniAppId: string | null): boolean {

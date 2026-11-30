@@ -38,6 +38,8 @@ export const app = {
     stopReply: '停止回复失败',
     stopTask: '停止任务失败',
     delete: '删除失败',
+    ignoreAsk: '忽略失败',
+    unignoreAsk: '撤销忽略失败',
   },
   send: {
     tooLong: (max: number, length: number) => `消息太长了：最多 ${max} 字，现在 ${length} 字`,

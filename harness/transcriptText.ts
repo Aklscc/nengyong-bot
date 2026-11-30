@@ -51,6 +51,8 @@ export function toMessages(
         const target = e.botId === transcriptId ? '你' : `「${state.bots[e.botId]?.name ?? e.botId}」[${e.botId}]`
         return [{ role: 'user', content: `（系统记录，不是用户发的）用户${dutyAnswerNote(e, target)}` }]
       }
+      case 'ask-ignored':
+        return [{ role: 'user', content: `（系统记录，不是用户发的）用户${ignoredNote(`${transcriptId}#${e.ask}`)}` }]
       case 'tool':
         return [{ role: 'user', content: `（系统记录，不是用户发的）你${toolNote(e)}` }]
       default:
@@ -69,6 +71,8 @@ export function entryText(entry: Entry): string {
       return skillAnswerNote(entry, ` ${entry.botId}`)
     case 'duty-answer':
       return dutyAnswerNote(entry, ` ${entry.botId} `)
+    case 'ask-ignored':
+      return ignoredNote(`#${entry.ask}`)
     default:
       return entry satisfies never
   }
@@ -100,12 +104,17 @@ const dutyAnswerNote = (entry: Extract<Entry, { kind: 'duty-answer' }>, target: 
     ? `在职责卡上点了「定下来」：${target}的职责改成了卡上那一版，从现在起照它做。`
     : '在职责卡上点了「先不定」：职责没改。问问用户哪里不对，改好了再出一张。'
 
+/** How the user let an ask go without answering it; ref: where the ask is recorded. */
+const ignoredNote = (ref: string) =>
+  `忽略了你在 ${ref} 放到他面前的那件事：没有选，也不用再等他；除非情况变了，别再问同一件。`
+
 /** Who wrote an entry, for transcripts the model reads as plain text (summaries, search results). */
 export function speaker(entry: Entry, state: HarnessState, botName: string): string {
   switch (entry.kind) {
     case 'user':
     case 'skill-answer':
     case 'duty-answer':
+    case 'ask-ignored':
       return '用户'
     case 'bot':
       return botName

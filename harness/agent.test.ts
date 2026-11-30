@@ -342,6 +342,33 @@ describe('harness turn', () => {
     ])
   })
 
+  it('lets the user ignore a question without waking the bot, and take that back', async () => {
+    const ask = { question: '今早的日报没跑成，现在补一次吗？', answers: ['现在补一次', '不补'] }
+    const model = new MockLanguageModelV4({
+      doStream: [step('今早 06:00 的日报没跑成。', [{ name: 'ask_user', input: ask }]), step()],
+    })
+    const { store, harness } = setup(model)
+    await harness.send('chief', '日报呢')
+    const asked = store.history('chief').find((entry) => entry.kind === 'tool' && entry.name === 'ask_user')
+    const seq = asked?.seq ?? 0
+
+    harness.ignoreAsk('chief', seq, true)
+    expect(store.history('chief').at(-1)).toMatchObject({ kind: 'ask-ignored', ask: seq })
+    expect(events.at(-1)).toEqual({ kind: 'decisions', botId: 'chief', count: 0 })
+    harness.ignoreAsk('chief', seq, false)
+    expect(store.decisionCount('chief')).toBe(1)
+    expect(events.slice(-2)).toEqual([
+      { kind: 'unignored', botId: 'chief', seq },
+      { kind: 'decisions', botId: 'chief', count: 1 },
+    ])
+    expect(model.doStreamCalls).toHaveLength(2)
+  })
+
+  it('refuses to ignore what no longer waits on the user', () => {
+    const { harness } = setup(new MockLanguageModelV4({ doStream: [] }))
+    expect(() => harness.ignoreAsk('chief', 9, true)).toThrow('这件事已经不等你决定了')
+  })
+
   it('puts a question to the user, counts it as waiting, and records the answer picked as a reply quoting it', async () => {
     const ask = { question: '今早的日报没跑成，现在补一次吗？', answers: ['现在补一次', '不补'] }
     const model = new MockLanguageModelV4({

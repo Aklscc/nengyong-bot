@@ -37,6 +37,7 @@ const bridge: NengyongBotBridge = {
   answerDutyOffer: (botId, offer, isAccepted, isReviewOn) =>
     ipcRenderer.invoke('nengyongbot:answerDutyOffer', botId, offer, isAccepted, isReviewOn),
   setDutyReview: (botId, isOn) => ipcRenderer.invoke('nengyongbot:setDutyReview', botId, isOn),
+  ignoreAsk: (botId, seq, isIgnored) => ipcRenderer.invoke('nengyongbot:ignoreAsk', botId, seq, isIgnored),
   uploadSkill: (botId, kind) => ipcRenderer.invoke('nengyongbot:uploadSkill', botId, kind),
   answerSkillUpload: (botId, offer, names) => ipcRenderer.invoke('nengyongbot:answerSkillUpload', botId, offer, names),
   removeSkills: (botId, names) => ipcRenderer.invoke('nengyongbot:removeSkills', botId, names),

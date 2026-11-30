@@ -170,7 +170,7 @@ it('shows each duty card once, as waiting, answered or replaced by a newer card 
   ])
 })
 
-it('shows a question as waiting until the user writes, then the answer they picked', () => {
+it('shows a question as waiting until the user writes, then the answer they picked or that they ignored it', () => {
   const question = {
     ...stamp(1, now),
     kind: 'tool' as const,
@@ -192,4 +192,11 @@ it('shows a question as waiting until the user writes, then the answer they pick
   expect(messagesOf([question, typed])).toEqual([
     { kind: 'ask', seq: 1, ask, outcome: { text: '你没选，直接回了', isYes: true } },
   ])
+  const ignored = { ...stamp(2, now), kind: 'ask-ignored' as const, ask: 1 }
+  expect(messagesOf([question, ignored])).toEqual([
+    { kind: 'ask', seq: 1, ask, outcome: { text: '你忽略了这件', isYes: false } },
+  ])
+  const shown = (entries: Parameters<typeof chatMessages>[0]['entries']) =>
+    chatMessages({ entries, streaming: '', queued: [] }, MAIN_BOT, [MAIN_BOT], now)
+  expect(shown([question, ignored])).toHaveLength(shown([question]).length)
 })

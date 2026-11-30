@@ -120,7 +120,7 @@ interface NoticeRowProps {
   icon: IconName
   tone?: 'danger' | 'warning' | 'quiet' // the dot behind the icon; accent without one
   title: string
-  detail: string
+  detail?: string
   pill?: string // last on the row
   onClick?: () => void // the whole row; without it the row is no button, and children may hold one
   children?: ReactNode // between the detail and the pill
@@ -139,7 +139,7 @@ export function NoticeRow({ icon, tone, title, detail, pill, onClick, children }
         </span>
       </span>
       <span>{title}</span>
-      <span className="max-w-[220px] truncate text-sm text-white/60">{detail}</span>
+      {detail && <span className="max-w-[220px] truncate text-sm text-white/60">{detail}</span>}
       {children}
       {pill && <span className="rounded-full bg-white/12 px-2 text-xs leading-5 font-semibold">{pill}</span>}
     </>
@@ -168,7 +168,7 @@ function CompactButton({ onClick, children }: { onClick: () => void; children: R
     <button
       type="button"
       onClick={onClick}
-      className="flex h-[30px] items-center gap-2 pr-3.5 pl-[2px] text-md whitespace-nowrap"
+      className="flex h-[30px] items-center gap-2 pr-3.5 pl-[2px] text-md whitespace-nowrap not-last:pr-2"
     >
       {children}
     </button>

@@ -114,6 +114,12 @@ export function harnessState(state: Threads, event: ThreadEvent): Threads {
       const lastReply = entries.findLast((entry) => entry.kind === 'bot')
       return patch(state, event.botId, { entries, preview: lastReply?.kind === 'bot' ? lastReply.text : '' })
     }
+    case 'unignored': {
+      const entries = threadOf(state, event.botId).entries.filter(
+        (entry) => entry.kind !== 'ask-ignored' || entry.ask !== event.seq,
+      )
+      return patch(state, event.botId, { entries })
+    }
     case 'loaded': {
       // events may have arrived while the history was loading: keep both
       const { entries, panel } = threadOf(state, event.botId)

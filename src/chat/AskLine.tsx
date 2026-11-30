@@ -1,17 +1,17 @@
 import type { Ask } from '../../shared/decisions'
 import { strings } from '../../shared/strings'
 import { Icon } from '../ui/Icon'
-import { ASK_KINDS, askTitle } from './askLabels'
+import { ASK_KINDS, askTitle } from '../askLabels'
 import type { AskOutcome } from './chatMessages'
 import { useMentions } from './MentionContext'
 
 interface Props {
   ask: Ask
   outcome: AskOutcome | null // null while it waits on the user
-  onOpen: () => void // shows it in the tray above the message box
+  onOpen: () => void // shows it opened on the island
 }
 
-/** Where a card or a question sits in the chat: one line that opens it in the tray, then what became of it. */
+/** Where a card or a question sits in the chat: one line that opens it on the island, then what became of it. */
 export function AskLine({ ask, outcome, onOpen }: Props) {
   const { bots } = useMentions()
   if (outcome)

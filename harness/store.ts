@@ -39,6 +39,10 @@ const MIGRATIONS = [
 const NOT_DELETED =
   'not exists (select 1 from deleted where deleted.transcript_id = entries.transcript_id and deleted.seq = entries.seq)'
 
+// the seqs of the questions (ask_user records) in the transcript of the row being read
+const QUESTION_SEQS =
+  "select asked.seq from entries as asked where asked.transcript_id = entries.transcript_id and case when json_valid(asked.data) then json_extract(asked.data, '$.kind') = 'tool' and json_extract(asked.data, '$.name') = 'ask_user' end"
+
 const UNFINISHED_FIRST =
   "case when json_valid(data) then json_extract(data, '$.status') in ('waiting', 'running') end desc, case when json_valid(data) then json_extract(data, '$.createdAt') end desc"
 
@@ -82,12 +86,16 @@ export function createStore(file: string) {
   const readLastReply = db.prepare(
     `select data from entries where transcript_id = ? and ${NOT_DELETED} and case when json_valid(data) then json_extract(data, '$.kind') = 'bot' end order by seq desc limit 1`,
   )
-  // what tells which asks still wait on the user: the asks, the answers to cards, and the user's last message
+  // what tells which asks still wait on the user: the asks, the answers to cards, the ignores, the user's replies to a
+  // question, and the user's last message that replies to nothing
   const readDecisionEntries = db.prepare(
-    `select data from entries where transcript_id = ? and ${NOT_DELETED} and case when json_valid(data) then json_extract(data, '$.kind') in ('duty-answer', 'skill-answer') or (json_extract(data, '$.kind') = 'tool' and json_extract(data, '$.name') in ('install_skill', 'propose_duty', 'ask_user')) end order by seq`,
+    `select data from entries where transcript_id = ? and ${NOT_DELETED} and case when json_valid(data) then json_extract(data, '$.kind') in ('duty-answer', 'skill-answer', 'ask-ignored') or (json_extract(data, '$.kind') = 'user' and json_extract(data, '$.quote.seq') in (${QUESTION_SEQS})) or (json_extract(data, '$.kind') = 'tool' and json_extract(data, '$.name') in ('install_skill', 'propose_duty', 'ask_user')) end order by seq`,
   )
-  const readLastUserEntry = db.prepare(
-    `select data from entries where transcript_id = ? and ${NOT_DELETED} and case when json_valid(data) then json_extract(data, '$.kind') = 'user' end order by seq desc limit 1`,
+  const readLastPlainUserEntry = db.prepare(
+    `select data from entries where transcript_id = ? and ${NOT_DELETED} and case when json_valid(data) then json_extract(data, '$.kind') = 'user' and json_extract(data, '$.quote') is null end order by seq desc limit 1`,
+  )
+  const readIgnores = db.prepare(
+    `select seq from entries where transcript_id = ? and ${NOT_DELETED} and case when json_valid(data) then json_extract(data, '$.kind') = 'ask-ignored' and json_extract(data, '$.ask') = ? end`,
   )
   const readToolEntries = db.prepare(
     "select data from entries where (transcript_id = ? or transcript_id in (select id from tasks where bot_id = ?)) and case when json_valid(data) then json_extract(data, '$.kind') = 'tool' and json_extract(data, '$.name') = ? end order by json_extract(data, '$.at'), seq",
@@ -169,6 +177,14 @@ export function createStore(file: string) {
     }
   }
 
+  function decisionsOf(botId: string) {
+    const entries = [
+      ...parseRows(Entry, readDecisionEntries.all(botId)),
+      ...parseRows(Entry, readLastPlainUserEntry.all(botId)),
+    ]
+    return pendingDecisions(entries, Date.now())
+  }
+
   return {
     get: () => state,
     update: (fn: (s: HarnessState) => HarnessState) => save(fn(state)),
@@ -187,12 +203,14 @@ export function createStore(file: string) {
       return entry?.kind === 'bot' ? entry.text : undefined
     },
     toolEntries: (botId: string, name: string) => parseRows(Entry, readToolEntries.all(botId, botId, name)),
-    /** How many asks in a chat still wait on the user, read from only the entries that tell. */
-    decisionCount: (botId: string) =>
-      pendingDecisions(
-        [...parseRows(Entry, readDecisionEntries.all(botId)), ...parseRows(Entry, readLastUserEntry.all(botId))],
-        Date.now(),
-      ).length,
+    /** The asks in a chat still waiting on the user, read from only the entries that tell. */
+    decisions: decisionsOf,
+    decisionCount: (botId: string) => decisionsOf(botId).length,
+    /** Takes back the user ignoring the ask at askSeq: the records saying so are hidden from every read, so it waits again. */
+    unignoreAsk(transcriptId: string, askSeq: number) {
+      const seqs = readIgnores.all(transcriptId, askSeq).map((row) => Number(row.seq))
+      insertDeleted.run(transcriptId, JSON.stringify(seqs))
+    },
     append(transcriptId: string, input: EntryInput): Entry {
       const entry: Entry = { ...input, seq: Number(nextSeq.get(transcriptId)?.seq), at: Date.now() }
       insertEntry.run(transcriptId, entry.seq, JSON.stringify(entry))

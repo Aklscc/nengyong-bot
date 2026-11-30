@@ -1,9 +1,9 @@
-import type { Bot } from '../../shared/bot'
-import type { Ask } from '../../shared/decisions'
-import { strings } from '../../shared/strings'
-import type { IconName } from '../ui/Icon'
+import type { Bot } from '../shared/bot'
+import type { Ask } from '../shared/decisions'
+import { strings } from '../shared/strings'
+import type { IconName } from './ui/Icon'
 
-/** How each kind of ask is marked: on its line in the chat and in the tray above the message box. */
+/** How each kind of ask is marked: on its line in the chat and on the island. */
 export const ASK_KINDS: Record<Ask['kind'], { icon: IconName; label: string }> = {
   duty: { icon: 'target', label: strings().chat.asks.duty },
   skill: { icon: 'skill', label: strings().chat.asks.skill },

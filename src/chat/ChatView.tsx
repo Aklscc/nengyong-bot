@@ -2,7 +2,6 @@ import { AnimatePresence, motion } from 'motion/react'
 import { type DragEvent, type ReactNode, useReducer, useRef, useState } from 'react'
 import type { Bot } from '../../shared/bot'
 import { isUnfinished, type TaskView } from '../../shared/bridge'
-import { pendingDecisions } from '../../shared/decisions'
 import type { MiniApp } from '../../shared/miniApp'
 import { plainText } from '../../shared/plainText'
 import type { SidebarState } from '../../shared/sidebar'
@@ -20,12 +19,12 @@ import { IconButton } from '../ui/IconButton'
 import { EASE_SHARP, ENTER } from '../ui/motion'
 import { ELAPSED_REFRESH_MS, elapsedLabel } from '../elapsedLabel'
 import { taskProgressLabel } from '../taskProgressLabel'
+import { type Decisions, useDecisions } from '../useDecisions'
 import { useKeyDown } from '../ui/useKeyDown'
 import { useNow } from '../ui/useNow'
 import { useStickToBottom } from '../ui/useStickToBottom'
 import { chatMessages } from './chatMessages'
 import { Composer } from './Composer'
-import { DecisionTray, type TrayView } from './DecisionTray'
 import { MentionContext } from './MentionContext'
 import { MessageList } from './MessageList'
 import { SelectBar } from './SelectBar'
@@ -48,10 +47,10 @@ interface Props {
   thumbUrl: (app: MiniApp) => string
   viewing: MiniApp | undefined // the mini app of this bot open now: what a message sent now is about
   drafts: Drafts
-  island: ReactNode
+  island: (decisions: Decisions) => ReactNode // at the top of the chat; what waits on the user is shown on it
   isPanelOpen: boolean
   onTogglePanel: () => void
-  onAnswerDuty?: (offer: string, isAccepted: boolean, isReviewOn: boolean) => Promise<void> // absent on a device
+  onIgnoreAsk: (seq: number, isIgnored: boolean) => Promise<boolean> // false: it failed, and the chat says why
   onUploadSkill?: (kind: SkillUploadKind) => void // absent on a device: skills are uploaded on the computer
 }
 
@@ -79,7 +78,7 @@ export function ChatView({
   island,
   isPanelOpen,
   onTogglePanel,
-  onAnswerDuty,
+  onIgnoreAsk,
   onUploadSkill,
 }: Props) {
   const words = strings().chat.view
@@ -91,12 +90,9 @@ export function ChatView({
   const [selection, dispatchSelection] = useReducer(selectionOf, null)
   const [deleting, setDeleting] = useState<number[] | null>(null) // asking before these messages are deleted
   const [isSharing, setIsSharing] = useState(false)
-  const [trayView, setTrayView] = useState<TrayView>('closed')
-  const [answered, setAnswered] = useState<string[]>([]) // refs of questions answered here, until the reply reaches the chat
   const [shownBotId, setShownBotId] = useState(bot.id)
   if (shownBotId !== bot.id) {
     setShownBotId(bot.id)
-    setTrayView('closed')
     if (jumps.at(-1)?.to !== bot.id) setJumps([]) // opened from the sidebar, a notice, the island: no way back
     dispatchSelection({ kind: 'end' })
     setDeleting(null) // its seqs belong to the chat that was open
@@ -116,10 +112,16 @@ export function ChatView({
   const pickedSeqs = picked.map((message) => message.seq)
   const addFiles = (added: File[]) => editDraft(({ files }) => ({ files: [...files, ...added] }))
   const scroll = useStickToBottom(scrollRef, bot.id)
-  const decisions = pendingDecisions(thread.entries, Date.now()).filter(
-    ({ seq }) => !answered.includes(`${bot.id}#${seq}`),
-  )
-  const isTrayOpen = decisions.length > 0 && trayView !== 'closed'
+  const decisions = useDecisions({
+    botId: bot.id,
+    entries: thread.entries,
+    onReply: (text, quoteSeq) => {
+      if (!onSend(text, [], quoteSeq)) return false
+      scroll.stick()
+      return true
+    },
+    onIgnore: onIgnoreAsk,
+  })
 
   const send = (text: string) => {
     if (!onSend(text, draft.files, draft.quote?.seq ?? null)) return false
@@ -140,26 +142,10 @@ export function ChatView({
     openBot(jump.from)
   }
 
-  const answerQuestion = (seq: number, answer: string) => {
-    if (!onSend(answer, [], seq)) return
-    setAnswered([...answered, `${bot.id}#${seq}`])
-    scroll.stick()
-  }
-
-  // a question is answered in the list; a card opens in full
-  const openAsk = (seq: number) => {
-    const decision = decisions.find((candidate) => candidate.seq === seq)
-    if (decision) setTrayView(decision.ask.kind === 'question' ? 'list' : seq)
-  }
-
   const startQuote = (seq: number, text: string) => {
     editDraft(() => ({ quote: { seq, text } }))
     inputRef.current?.focus()
   }
-
-  useKeyDown(isTrayOpen && selection === null, (event) => {
-    if (event.key === 'Escape' && !event.isComposing) setTrayView('closed')
-  })
 
   useKeyDown(selection !== null && deleting === null && !isSharing, (event) => {
     if (event.key === 'Escape' && !event.isComposing) return dispatchSelection({ kind: 'end' })
@@ -208,7 +194,7 @@ export function ChatView({
           <div className="pointer-events-none sticky top-3 z-[2] mt-3 flex h-[30px] items-start justify-center">
             <div className="relative">
               {back && backBot && <BackButton bot={backBot} onClick={() => goBack(back)} />}
-              {island}
+              {island(decisions)}
             </div>
           </div>
           <MentionContext
@@ -232,7 +218,7 @@ export function ChatView({
               onQuote={startQuote}
               onSelection={dispatchSelection}
               onDelete={(seq) => setDeleting([seq])}
-              onOpenAsk={openAsk}
+              onOpenAsk={decisions.show}
             />
             <AnimatePresence>
               {isSharing && (
@@ -269,59 +255,30 @@ export function ChatView({
           onExit={() => dispatchSelection({ kind: 'end' })}
         />
       ) : (
-        <>
-          <AnimatePresence>
-            {isTrayOpen && (
-              <motion.button
-                type="button"
-                tabIndex={-1}
-                aria-hidden="true"
-                onClick={() => setTrayView('closed')}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
-                className="absolute inset-0 z-[2] bg-canvas/70 bg-none backdrop-blur-xs"
-              />
-            )}
-          </AnimatePresence>
-          <div className="relative z-[3] flex flex-col">
-            <DecisionTray
-              decisions={decisions}
-              view={trayView}
-              onView={setTrayView}
-              bot={bot}
-              bots={sidebar.bots}
-              accent={bubbleColor}
-              onAnswer={answerQuestion}
-              onAnswerDuty={onAnswerDuty}
-            />
-            <Composer
-              key={`${bot.id}:${draft.fills}`}
-              initialDraft={draft.text}
-              placeholder={draft.quote ? words.replyPlaceholder : words.messagePlaceholder(bot.name)}
-              quote={draft.quote ? plainText(draft.quote.text) : undefined}
-              viewing={viewing && <ViewingMiniApp app={viewing} />}
-              inputRef={inputRef}
-              sidebar={sidebar}
-              botId={bot.id}
-              files={draft.files}
-              menu={composerMenu(
-                thread.panel.duty.objectives.length > 0,
-                (text) => editDraft(fillWith(text)),
-                onUploadSkill,
-              )}
-              sendKey={sendKey}
-              isReplying={Boolean(progress)}
-              onStop={onStopReply}
-              onAddFiles={addFiles}
-              onRemoveFile={(index) => editDraft(({ files }) => ({ files: files.filter((_, at) => at !== index) }))}
-              onCancelQuote={() => editDraft(() => ({ quote: null }))}
-              onDraftChange={(text) => editDraft(() => ({ text }))}
-              onSend={send}
-            />
-          </div>
-        </>
+        <Composer
+          key={`${bot.id}:${draft.fills}`}
+          initialDraft={draft.text}
+          placeholder={draft.quote ? words.replyPlaceholder : words.messagePlaceholder(bot.name)}
+          quote={draft.quote ? plainText(draft.quote.text) : undefined}
+          viewing={viewing && <ViewingMiniApp app={viewing} />}
+          inputRef={inputRef}
+          sidebar={sidebar}
+          botId={bot.id}
+          files={draft.files}
+          menu={composerMenu(
+            thread.panel.duty.objectives.length > 0,
+            (text) => editDraft(fillWith(text)),
+            onUploadSkill,
+          )}
+          sendKey={sendKey}
+          isReplying={Boolean(progress)}
+          onStop={onStopReply}
+          onAddFiles={addFiles}
+          onRemoveFile={(index) => editDraft(({ files }) => ({ files: files.filter((_, at) => at !== index) }))}
+          onCancelQuote={() => editDraft(() => ({ quote: null }))}
+          onDraftChange={(text) => editDraft(() => ({ text }))}
+          onSend={send}
+        />
       )}
       <AnimatePresence>
         {deleting && (

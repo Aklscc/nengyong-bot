@@ -68,4 +68,16 @@ export const island = {
     open: '打开',
     later: '稍后',
   },
+  asks: {
+    waiting: (count: number) => `${count} 件等你决定`,
+    previous: '上一件',
+    next: '下一件',
+    ignore: '忽略',
+    ignoreHint: '不决定了：这件不再等你，Bot 也不会被叫醒',
+    ignoredLast: '已忽略上一件',
+    ignored: '已忽略',
+    undo: '撤销',
+    allDone: '都处理完了',
+    close: '关闭',
+  },
 }
