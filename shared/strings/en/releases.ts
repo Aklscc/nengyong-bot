@@ -2,6 +2,20 @@ import type { Strings } from '../../strings'
 
 export const releases: Strings['releases'] = {
   versions: {
+    '1.0.0-beta.4': {
+      title: 'A duty for every bot',
+      others: [
+        'A bot starts a task before saying it did. Every task it starts leaves a line in the chat where it started (Started task “…”), so a promise with no line under it shows at a glance',
+        "A background task that ends without a real conclusion (only an opening line such as “let me look first”, or just “…”), or is cut off by the model's output limit, now fails instead of showing as done; long documents are written to a file in parts",
+        'Background tasks cut off by quitting the app are reported to the chat that started them as failed at the next launch. A chat reply that runs out of steps before the work is done tells you so',
+        'Letting a bot go no longer deletes it: it sits in Settings · Bot recycle bin for 7 days, where you can restore it into its old section or delete it for good. With your OK the main bot can let bots go too, and it can make sections and move bots between them',
+        "MCP servers are handed out bot by bot: tell the main bot which bot gets which servers, and that bot's tasks get only those servers' tools. New bots start with none; existing bots and the main bot keep all of them",
+        'Unread replies show as a count on the app icon, and a reply from the open bot counts as unread while the window is in the background',
+        "The panel's Abilities tab is now Core, holding the duty, flows and skills",
+        'Entries for things not built yet are gone: Share in the panel, the CLI tools tab in Settings · Tools, and image and video generation in Model services',
+        'The Windows app icon fills its square edge to edge. The level-up card shows the real starting level, a failed account disconnect says why, and going back to the bot list on a phone keeps your drafts',
+      ],
+    },
     '1.0.0-beta.3': {
       title: 'Skills for your bots',
       others: [
@@ -34,6 +48,16 @@ export const releases: Strings['releases'] = {
     },
   },
   highlights: {
+    duty: {
+      title: 'Duty: what a bot must achieve, and how you check it',
+      text: 'Every bot has a duty, written like OKRs: one line on why it is here, up to 3 objectives with 1–4 key results each (a number, a time window and where the number comes from), and what is not its job. A new bot first asks you what result you want, works it out with you step by step and shows you a duty card; nothing counts until you click Agree, and each agreement is a new version. From then on it works by its duty and reports progress, and Core · Duty in the panel shows which key results are met. Turn on Weekly review and every Monday at 9:00 it checks each key result and brings you a new card when something should change.',
+      alt: 'Core · Duty in the panel: why the bot is here, two objectives with their key results and progress, the weekly review on, and what is not its job',
+    },
+    decisions: {
+      title: 'What waits on you now sits on the island',
+      text: "Questions a bot asks you, duty cards and skill cards all wait on the island: after the bot's name it says how many are waiting on you. Open it to see one at a time and page through them at the top right, or with ← →. Answer a question with a click; for a card, click Take a look to see it in full before you decide. Click Ignore to stop it waiting without waking the bot, and undo within 4 seconds; or just type your reply. When a bot puts something new in front of you, the island opens on it for a few seconds. In the sidebar a blue question mark marks bots waiting on you, and phones show a blue count beside the title.",
+      alt: 'The travel bot asks whether to book the Sagano scenic train, opened on the island with two answers and Ignore below; in the sidebar the bot has a blue question mark and one waiting on you',
+    },
     skills: {
       title: 'Skills: give a bot a way of working someone else wrote',
       text: "A skill is a ready-made way of working: a SKILL.md with instructions, plus scripts and references, in the same format as Claude Code's Skills. Send a bot a GitHub link or the path of a skill folder, and it lists the skills it found on a card; nothing is installed until you tick them and click Install. You can also upload a skill folder or a .zip or .skill archive under Abilities · Skills in the panel. Once installed, the bot's background tasks follow the skill when the work matches. Skills from the same repository are grouped into a collection, where you can see their files and how often they were used, and remove them one by one or all at once. The main bot can see, use and manage every bot's skills.",
