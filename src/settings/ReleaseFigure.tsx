@@ -30,7 +30,7 @@ export function ReleaseFigure({ media }: { media: ReleaseMedia }) {
               type="button"
               aria-label={strings().settings.releaseNotes.shrink}
               onClick={() => setIsLarge(false)}
-              className="block w-full cursor-zoom-out"
+              className="block w-full cursor-zoom-out active:scale-none"
             >
               <Picture media={media} id={largeId} />
             </button>

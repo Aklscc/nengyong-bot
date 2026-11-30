@@ -62,17 +62,36 @@ it('leaves the clickable feedback to src/index.css', () => {
   expect(violations).toEqual([])
 })
 
-// AGENTS.md「样式」: nothing shrinks while it is pressed; on a wide button the shrink shows as a gap at its edges
-it('never shrinks a clickable while it is pressed', () => {
-  const pressScale = /(?:active|:active\]):scale-[\w-]+|whileTap|:active\s*\{[^}]*\bscale\b/g
-  const violations = [
-    ...sourceFiles('src').filter((file) => !/\.test\.tsx?$/.test(file)),
-    path.join('src', 'index.css'),
-  ].flatMap((file) => [...fs.readFileSync(file, 'utf8').matchAll(pressScale)].map((match) => `${file}: ${match[0]}`))
-  expect(
-    violations,
-    'drop it: a press needs no reaction of its own, the hover tint already shows what is under the pointer',
-  ).toEqual([])
+// AGENTS.md「样式」: a press shrinks the button, so a full-width one flush with its card would open a gap at the card's edges
+it('rounds a full-width button so its press shrink reads as a button, not a gap', () => {
+  const violations = sourceFiles('src')
+    .filter((file) => file.endsWith('.tsx') && !file.endsWith('.test.tsx'))
+    .flatMap((file) =>
+      [...fs.readFileSync(file, 'utf8').matchAll(/<(?:motion\.)?button\b[^<]*?\bclassName="([^"]*)"/g)]
+        .map((match) => match[1])
+        .filter((className) => /(?:^|\s)w-full(?:\s|$)/.test(className))
+        .filter((className) => !/(?:^|\s)(?:rounded(?:-\w+)?|active:scale-none)(?:\s|$)/.test(className))
+        .map(
+          (className) =>
+            `${file}: ${className} — give it rounded-* and keep it off the card's edges (a p-1.5 wrapper, or mx-*), so the press shrink pulls away from nothing; or active:scale-none when it is the whole of a dialog`,
+        ),
+    )
+  expect(violations).toEqual([])
+})
+
+// the press scale makes a button the containing block of its ::after: a stretched one shrinks back to the button, so a click released over the rest of the card is lost
+it('keeps a button stretched over its card from shrinking when pressed', () => {
+  const violations = sourceFiles('src')
+    .filter((file) => file.endsWith('.tsx') && !file.endsWith('.test.tsx'))
+    .flatMap((file) =>
+      [...fs.readFileSync(file, 'utf8').matchAll(/className="([^"]*\bafter:inset-0\b[^"]*)"/g)]
+        .filter((match) => !/\bactive:scale-none\b/.test(match[1]))
+        .map(
+          (match) =>
+            `${file}: ${match[1]} — add active:scale-none to the button, and has-[button:active]:scale-97 to the card for the press`,
+        ),
+    )
+  expect(violations).toEqual([])
 })
 
 // AGENTS.md「样式」: a copy says on the spot whether it copied; useCopy is the one way to the clipboard

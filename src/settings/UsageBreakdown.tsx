@@ -87,34 +87,36 @@ function Row({ group, total, dimension, isOpen, onToggle, periods, pointed, onPo
   const color = dimension === 'model' ? colors.get(group.key) : undefined
   return (
     <li className="not-first:border-t not-first:border-line">
-      <button
-        type="button"
-        aria-expanded={isOpen}
-        onClick={onToggle}
-        onPointerEnter={() => onPoint(group.key)}
-        onPointerLeave={() => onPoint(null)}
-        onFocus={() => onPoint(group.key)}
-        onBlur={() => onPoint(null)}
-        className="grid w-full grid-cols-[32px_minmax(0,1fr)_auto_minmax(76px,auto)] items-center gap-x-3.5 px-4 py-2.5 text-left"
-      >
-        <RowIcon dimension={dimension} rowKey={group.key} names={names} />
-        <span className="min-w-0">
-          <span className="flex items-center gap-1.5 text-md">
-            {dimension === 'model' && <ModelSwatch color={color} />}
-            <span className="truncate data-mono:font-mono" data-mono={dimension === 'model' || undefined}>
-              {names.nameOf(dimension, group.key)}
+      <div className="p-1">
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          onClick={onToggle}
+          onPointerEnter={() => onPoint(group.key)}
+          onPointerLeave={() => onPoint(null)}
+          onFocus={() => onPoint(group.key)}
+          onBlur={() => onPoint(null)}
+          className="grid w-full grid-cols-[32px_minmax(0,1fr)_auto_minmax(76px,auto)] items-center gap-x-3.5 rounded-md px-3 py-1.5 text-left"
+        >
+          <RowIcon dimension={dimension} rowKey={group.key} names={names} />
+          <span className="min-w-0">
+            <span className="flex items-center gap-1.5 text-md">
+              {dimension === 'model' && <ModelSwatch color={color} />}
+              <span className="truncate data-mono:font-mono" data-mono={dimension === 'model' || undefined}>
+                {names.nameOf(dimension, group.key)}
+              </span>
+            </span>
+            <span className="block truncate text-xs text-muted tabular-nums">{rowSub(group, dimension)}</span>
+          </span>
+          <Spark group={group} periods={periods} color={isOn ? (color ?? 'var(--color-accent)') : undefined} />
+          <span className="text-right whitespace-nowrap tabular-nums">
+            <span className="block text-md font-medium">{valueLabel(group, measure)}</span>
+            <span className="block text-xs text-muted">
+              {isUnpricedOnly(group) ? strings().usage.tip.priceUnknown : shareLabel(group.amount, total.amount)}
             </span>
           </span>
-          <span className="block truncate text-xs text-muted tabular-nums">{rowSub(group, dimension)}</span>
-        </span>
-        <Spark group={group} periods={periods} color={isOn ? (color ?? 'var(--color-accent)') : undefined} />
-        <span className="text-right whitespace-nowrap tabular-nums">
-          <span className="block text-md font-medium">{valueLabel(group, measure)}</span>
-          <span className="block text-xs text-muted">
-            {isUnpricedOnly(group) ? strings().usage.tip.priceUnknown : shareLabel(group.amount, total.amount)}
-          </span>
-        </span>
-      </button>
+        </button>
+      </div>
       {isOpen && <UsageDetail group={group} dimension={dimension} colors={colors} names={names} />}
     </li>
   )

@@ -34,7 +34,7 @@ export function FlowsTab({ flows, tasks, openFlowId, onOpen, onFill }: Props) {
         <PanelCard>
           <ul aria-label={words.title}>
             {flows.map((each) => (
-              <li key={each.id}>
+              <li key={each.id} className="p-1">
                 <FlowRow flow={each} runs={runsOf(each.id)} onOpen={() => onOpen(each.id)} />
               </li>
             ))}
@@ -50,7 +50,7 @@ function FlowRow({ flow, runs, onOpen }: { flow: Flow; runs: TaskView[]; onOpen:
   const words = strings().bot.flows
   const last = runs[0]
   return (
-    <button type="button" onClick={onOpen} className="flex w-full flex-col p-3 text-left leading-[1.35]">
+    <button type="button" onClick={onOpen} className="flex w-full flex-col rounded-md p-2 text-left leading-[1.35]">
       <span className="flex items-center gap-2">
         <span className="min-w-0 flex-1 truncate text-md text-ink">{flow.name}</span>
         {runs.some(isUnfinished) && <span className="shrink-0 text-xs text-accent">{words.inUse}</span>}

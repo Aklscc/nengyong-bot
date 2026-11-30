@@ -128,11 +128,11 @@ function SkillList({ label, skills }: { label: string } & Pick<Props, 'skills'>)
     <PanelCard>
       <ul aria-label={label}>
         {skills.map((skill) => (
-          <li key={`${skill.botId}/${skill.name}`}>
+          <li key={`${skill.botId}/${skill.name}`} className="p-1">
             <button
               type="button"
               onClick={() => openSkill(skill.botId, skill.name)}
-              className="flex w-full flex-col p-3 text-left leading-[1.35]"
+              className="flex w-full flex-col rounded-md p-2 text-left leading-[1.35]"
             >
               <span className="truncate text-md text-ink">{skill.name}</span>
               <small className="truncate text-sm text-soft">{skill.description}</small>

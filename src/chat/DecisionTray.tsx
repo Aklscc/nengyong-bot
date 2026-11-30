@@ -94,15 +94,21 @@ function Strip({ decisions, onView, bots, accent, onAnswer }: Props) {
     )
   }
   return (
-    <button type="button" onClick={() => onView('list')} className="flex h-11 w-full items-center gap-2 px-3 text-md">
-      <Count count={decisions.length} />
-      <span className="min-w-0 flex-1 truncate text-left text-sm text-muted">
-        {decisions.map(({ ask }) => askTitle(ask, bots)).join(' · ')}
-      </span>
-      <span className="-rotate-90 text-muted">
-        <Icon name="chevron" size={16} />
-      </span>
-    </button>
+    <div className="p-1">
+      <button
+        type="button"
+        onClick={() => onView('list')}
+        className="flex h-9 w-full items-center gap-2 rounded-xl px-2 text-md"
+      >
+        <Count count={decisions.length} />
+        <span className="min-w-0 flex-1 truncate text-left text-sm text-muted">
+          {decisions.map(({ ask }) => askTitle(ask, bots)).join(' · ')}
+        </span>
+        <span className="-rotate-90 text-muted">
+          <Icon name="chevron" size={16} />
+        </span>
+      </button>
+    </div>
   )
 }
 
@@ -110,18 +116,20 @@ function Strip({ decisions, onView, bots, accent, onAnswer }: Props) {
 function List({ decisions, onView, bots, accent, onAnswer }: Props) {
   return (
     <>
-      <button
-        type="button"
-        aria-label={strings().chat.asks.collapse}
-        onClick={() => onView('closed')}
-        className="flex h-12 w-full shrink-0 items-center gap-2 px-3 text-md"
-      >
-        <Count count={decisions.length} />
-        <span className="flex-1" />
-        <span className="rotate-90 text-muted">
-          <Icon name="chevron" size={16} />
-        </span>
-      </button>
+      <div className="shrink-0 p-1">
+        <button
+          type="button"
+          aria-label={strings().chat.asks.collapse}
+          onClick={() => onView('closed')}
+          className="flex h-10 w-full items-center gap-2 rounded-xl px-2 text-md"
+        >
+          <Count count={decisions.length} />
+          <span className="flex-1" />
+          <span className="rotate-90 text-muted">
+            <Icon name="chevron" size={16} />
+          </span>
+        </button>
+      </div>
       <ul className="flex min-h-0 flex-col gap-2 overflow-y-auto px-2.5 pb-3">
         {decisions.map((decision) => (
           <li key={decision.seq} className="flex items-start gap-3 rounded-lg bg-canvas p-3.5 shadow-ring">

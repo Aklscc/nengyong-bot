@@ -132,25 +132,27 @@ function ServerRow({ server }: { server: McpServerView }) {
     )
   return (
     <div>
-      <button
-        type="button"
-        aria-expanded={isOpen}
-        onClick={() => setIsOpen(!isOpen)}
-        className="group flex w-full items-center justify-between gap-8 bg-none px-5 py-4 text-left"
-      >
-        <span className="min-w-0">
-          <span className="block text-md text-ink">{server.name}</span>
-          <span className="mt-0.5 block text-xs text-muted">
-            {strings().settings.tools.toolCount(server.tools.length)}
+      <div className="p-1.5">
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          onClick={() => setIsOpen(!isOpen)}
+          className="group flex w-full items-center justify-between gap-8 rounded-md px-3.5 py-2.5 text-left"
+        >
+          <span className="min-w-0">
+            <span className="block text-md text-ink">{server.name}</span>
+            <span className="mt-0.5 block text-xs text-muted">
+              {strings().settings.tools.toolCount(server.tools.length)}
+            </span>
           </span>
-        </span>
-        <span className="flex shrink-0 items-center gap-3">
-          <ServerStatus server={server} />
-          <span className="text-muted transition-transform group-aria-expanded:rotate-90">
-            <Icon name="chevron" size={14} />
+          <span className="flex shrink-0 items-center gap-3">
+            <ServerStatus server={server} />
+            <span className="text-muted transition-transform group-aria-expanded:rotate-90">
+              <Icon name="chevron" size={14} />
+            </span>
           </span>
-        </span>
-      </button>
+        </button>
+      </div>
       <Collapsible isOpen={isOpen}>
         <McpTools tools={server.tools} />
       </Collapsible>

@@ -149,19 +149,21 @@ export function ModelSettings({ bridge, services, onServicesChange }: Props) {
             }
           />
         ))}
-        <button
-          type="button"
-          onClick={() => setEditing({ start: { kind: 'list' }, use: null })}
-          className="flex w-full items-center gap-3 px-5 py-3 text-left text-md first:rounded-t-xl last:rounded-b-xl"
-        >
-          <span className="grid size-8 place-items-center rounded-full bg-bubble text-soft">
-            <Icon name="plus" size={16} />
-          </span>
-          <span className="flex-1">{words.addAccount}</span>
-          <span className="text-muted">
-            <Icon name="chevron" size={16} />
-          </span>
-        </button>
+        <div className="p-1.5">
+          <button
+            type="button"
+            onClick={() => setEditing({ start: { kind: 'list' }, use: null })}
+            className="flex w-full items-center gap-3 rounded-md px-3.5 py-1.5 text-left text-md"
+          >
+            <span className="grid size-8 place-items-center rounded-full bg-bubble text-soft">
+              <Icon name="plus" size={16} />
+            </span>
+            <span className="flex-1">{words.addAccount}</span>
+            <span className="text-muted">
+              <Icon name="chevron" size={16} />
+            </span>
+          </button>
+        </div>
       </SettingsSection>
 
       <AnimatePresence>
@@ -191,21 +193,23 @@ function chatHintOf({ chat }: ModelServicesView): ReactNode {
 
 function AccountRow({ account, usedFor, onOpen }: { account: AccountView; usedFor: string[]; onOpen: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex w-full items-center gap-3 px-5 py-3 text-left first:rounded-t-xl last:rounded-b-xl"
-    >
-      <ServiceLogo service={account.service} name={account.name} size={32} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-md">{account.name}</span>
-        <span className="block text-xs text-muted">{strings().models.page.usedFor(usedFor)}</span>
-      </span>
-      <span className="font-mono text-xs text-muted">{account.keyHint}</span>
-      <span className="text-muted">
-        <Icon name="chevron" size={16} />
-      </span>
-    </button>
+    <div className="p-1.5">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex w-full items-center gap-3 rounded-md px-3.5 py-1.5 text-left"
+      >
+        <ServiceLogo service={account.service} name={account.name} size={32} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-md">{account.name}</span>
+          <span className="block text-xs text-muted">{strings().models.page.usedFor(usedFor)}</span>
+        </span>
+        <span className="font-mono text-xs text-muted">{account.keyHint}</span>
+        <span className="text-muted">
+          <Icon name="chevron" size={16} />
+        </span>
+      </button>
+    </div>
   )
 }
 

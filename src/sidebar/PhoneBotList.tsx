@@ -43,7 +43,7 @@ export function PhoneBotList({ sidebar, thread, unread, onOpen }: Props) {
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-side">
       <h1 className="shrink-0 px-5 pt-4 pb-2 text-xl font-semibold tracking-tight">Nengyong Bot</h1>
-      <div className="min-h-0 flex-1 overflow-y-auto pb-8">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-8">
         {groups.map((group) => {
           const isFolded = folded.includes(group.id)
           return (
@@ -52,7 +52,7 @@ export function PhoneBotList({ sidebar, thread, unread, onOpen }: Props) {
                 <button
                   aria-expanded={!isFolded}
                   onClick={() => setFolded(isFolded ? folded.filter((id) => id !== group.id) : [...folded, group.id])}
-                  className="flex w-full items-center gap-1 px-5 pt-4 pb-1.5 text-left text-sm text-muted"
+                  className="mt-3 flex w-full items-center gap-1 rounded-md px-3 pt-1 pb-1.5 text-left text-sm text-muted"
                 >
                   <Icon name={isFolded ? 'chevron' : 'down'} size={14} />
                   {group.name}
@@ -79,7 +79,10 @@ interface RowProps {
 function BotRow({ bot, thread, seenAt, unread, now, onOpen }: RowProps) {
   const status = botStatusOf(thread, seenAt, false)
   return (
-    <button onClick={() => onOpen(bot.id)} className="group flex w-full items-center gap-3 px-5 py-2.5 text-left">
+    <button
+      onClick={() => onOpen(bot.id)}
+      className="group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left"
+    >
       <StatusAvatar bot={bot} size={44} dotSize={15} status={status} />
       <span className="flex min-w-0 flex-1 flex-col leading-[1.4]">
         <span data-unread={unread > 0 || undefined} className="truncate text-base data-unread:font-semibold">
