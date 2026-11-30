@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { MAIN_BOT } from '../../shared/bot'
+import { MAIN_BOT, secretary } from '../../shared/bot'
 import { chatMessages } from './chatMessages'
 
 const stamp = (seq: number, at = Date.now()) => ({ seq, at })
@@ -58,6 +58,28 @@ it('shows a task result as a one-line note, before the reply that reports it', (
     { kind: 'note', text: '任务「日报」完成' },
     { kind: 'note', text: '任务「周报」失败' },
     { kind: 'bot', text: '日报写好了', seq: 3, at: now },
+  ])
+})
+
+it('shows each task the bot started as a one-line note where it started it, naming the bot it went to, and none for a start that failed', () => {
+  const startTask = (seq: number, input: object, output: object) => ({
+    ...stamp(seq, now),
+    kind: 'tool' as const,
+    name: 'start_task',
+    input,
+    output,
+  })
+  const entries = [
+    startTask(1, { title: '日报', brief: '写日报' }, { taskId: 't1', status: 'running' }),
+    startTask(2, { title: '调研', brief: '查仓库', botId: 'secretary' }, { taskId: 't2', status: 'waiting' }),
+    startTask(3, { title: '周报', brief: '写周报', botId: 'nobody' }, { error: '没有 id 为 nobody 的 Bot' }),
+    { ...stamp(4, now), kind: 'bot' as const, text: '开了两个任务' },
+  ]
+  const bots = [MAIN_BOT, secretary()]
+  expect(chatMessages({ entries, streaming: '', queued: [] }, MAIN_BOT, bots, now).slice(1)).toEqual([
+    { kind: 'note', text: '开了任务「日报」' },
+    { kind: 'note', text: '开了任务「调研」，交给 秘书Bot' },
+    { kind: 'bot', text: '开了两个任务', seq: 4, at: now },
   ])
 })
 

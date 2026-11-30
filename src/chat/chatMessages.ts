@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import type { Bot } from '../../shared/bot'
 import type { Entry, Quote } from '../../shared/bridge'
 import { type Ask, askOf, pendingDecisions } from '../../shared/decisions'
@@ -20,7 +21,7 @@ export type Message =
     }
   | { kind: 'user'; text: string; seq: number; at: number; quote?: Quote; attachments?: string[]; sentBy?: string } // attachments: library paths; sentBy: the mini app that sent it for the user
   | { kind: 'queued'; text: string } // sent while the bot is busy; its next turn reads it
-  | { kind: 'note'; text: string } // grey line across the chat: the time, a task's end, a routine's start, an error, the queued line
+  | { kind: 'note'; text: string } // grey line across the chat: the time, a task's start and end, a routine's start, an error, the queued line
   | { kind: 'from-bot'; from: string; text: string } // a request delegated by another bot
   // a card or a question the bot put to the user, answered on the island; outcome: the line it folds into once it
   // waits no more, null while it waits
@@ -66,13 +67,14 @@ function transcriptMessages(entries: Entry[], bot: Bot, bots: Bot[], now: number
   const lastEntry = entries.at(-1)
   const outcomeOf = outcomes(entries, bot, bots, now)
   return entries.flatMap((e): Message[] => {
-    // of the tool records only the asks show, and the answer to one, or that it was ignored, shows on its line
+    // of the tool records only the asks and the tasks started show, and the answer to an ask, or that it was ignored, shows on its line
     const ask = askOf(e)
+    const started = startedTask(e)
     if (
       e.kind === 'skill-answer' ||
       e.kind === 'duty-answer' ||
       e.kind === 'ask-ignored' ||
-      (e.kind === 'tool' && !ask)
+      (e.kind === 'tool' && !ask && !started)
     )
       return []
     const divider: Message[] = e.at - last > GAP_MS ? [{ kind: 'note', text: timeLabel(e.at, now) }] : []
@@ -123,7 +125,8 @@ function transcriptMessages(entries: Entry[], bot: Bot, bots: Bot[], now: number
         ]
       }
       case 'tool':
-        return ask ? [...divider, { kind: 'ask', seq: e.seq, ask, outcome: outcomeOf(e.seq, ask) }] : []
+        if (ask) return [...divider, { kind: 'ask', seq: e.seq, ask, outcome: outcomeOf(e.seq, ask) }]
+        return started ? [...divider, { kind: 'note', text: startedText(started, bot, bots) }] : []
       default:
         return e satisfies never
     }
@@ -167,6 +170,22 @@ function outcomes(entries: Entry[], bot: Bot, bots: Bot[], now: number) {
         return ask satisfies never
     }
   }
+}
+
+const StartTaskInput = z.object({ title: z.string(), botId: z.string().optional() })
+const TaskStarted = z.object({ taskId: z.string() })
+
+/** What a start_task record started; undefined for any other record, and for a start that failed. */
+function startedTask(entry: Entry) {
+  if (entry.kind !== 'tool' || entry.name !== 'start_task') return undefined
+  if (!TaskStarted.safeParse(entry.output).success) return undefined
+  return StartTaskInput.safeParse(entry.input).data
+}
+
+function startedText({ title, botId }: z.infer<typeof StartTaskInput>, bot: Bot, bots: Bot[]): string {
+  if (!botId || botId === bot.id) return strings().chat.messages.taskStarted(title)
+  const name = bots.find((each) => each.id === botId)?.name ?? botId
+  return strings().chat.messages.taskStartedFor(title, name)
 }
 
 /** What a task's note adds about the model it ran on; nothing on results from before that was recorded. */
