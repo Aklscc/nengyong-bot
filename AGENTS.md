@@ -130,11 +130,14 @@ src/        渲染进程（React）。只 import shared。
   | usage | 用量：每调一次模型记一行（`usage` 表：Bot、属于哪次运行、模型、输入 / 命中缓存 / 输出 token）。聊天的一轮连同它的压缩摘要算一次运行，记在实际调用的模型上，一个 Task 算一次运行；设置「用量」页按天（选「今天」时按小时）、Bot、来源（聊天 / 例行任务 / Bot 委托）和模型汇总最近 30 天，看的时候才按 price 估算成钱，不存钱数 |
   | measure | 统计口径：用量页按什么算：花费（人民币或美元）、token 还是运行次数，在用量页右上角的下拉框选、记在 localStorage（`src/settings/measure.ts`），概览、图表和明细都跟着它。人民币按固定汇率 `CNY_PER_USD` 从美元折算；price 始终是美元 |
   | settings | 设置窗口及其数据。不用 key 代指 |
-  | home | 应用目录，默认 `~/.nengyongbot`（`NENGYONGBOT_HOME` 可改）：加密的账号与它们的用处（`model.bin`）、界面语言（`language.json`）、MCP 配置、精细化配置、用户填的 price、局域网访问的开关与配对过的设备（`devices.json`，只存令牌的哈希）与数据目录 |
+  | home | 应用目录，默认 `~/.nengyongbot`（`NENGYONGBOT_HOME` 可改）：加密的账号与它们的用处（`model.bin`）、界面语言（`language.json`）、MCP 配置、精细化配置、用户填的 price、局域网访问的开关与配对过的设备（`devices.json`，只存令牌的哈希）、自动备份的设置（`backup.json`、`backup.bin`）和本机的备份（`backups/`）与数据目录 |
   | device | 设备：用户放进来的手机、平板或别的电脑（`shared/devices.ts`）。它在浏览器里打开这台电脑的局域网地址，用的是这台电脑上的 Bot：聊天（也能停下回复）、看面板、开关例行任务、停任务、开小程序；设置、侧边栏编排和数据只在电脑上（`shared/devices.ts` 的 `DEVICE_METHODS`）。界面是 `PhoneApp`：Bot 列表、点开的聊天、抽屉里的面板，没有 island（手机自己的灵动岛就在上面）。设置「设备」页列出它们，随时能移除 |
   | LAN access | 局域网访问：设置「设备」页的开关，默认关。开着时主进程在 4317 端口开 HTTP 服务（`electron/lanServer.ts`）：给设备页面，转发它的 bridge 调用，用 server-sent events 推 `DEVICE_EVENTS` 里的事件。关掉时所有设备立刻断开，配对保留，再开时自己连回来 |
   | pairing | 配对：没连过的浏览器打开局域网地址时请求进来，它的屏幕上显示 4 位配对码，用户在电脑弹出的确认框（`PairingDialog`）里输入这组码，对上了它才拿到设备 Cookie。码只在发请求的那台设备上，别人同时发来的请求放不进来。同一时间只留最新的一个请求，2 分钟没答复就作废 |
   | dataDir | 数据目录，默认 `home/data`，可在设置里移到别处（新位置记在 `home/data-dir.txt`）：`nengyongbot.db` 与 `library/` |
+  | backup | 自动备份（`electron/backups.ts`）：每天一次把数据目录里的数据库、资料库和技能备份到本机和每个 backup target，每台电脑每天一份，每台各留最近 `BACKUP_KEEP_DAYS`（7）天，两台电脑往同一个位置备份也不互相覆盖。按文件内容去重，没变的文件只存一份；本机的只压缩，云端的在这台电脑上用 backup password 加密后再传。启动 2 分钟后、之后每小时看一次哪些位置今天还没备份，失败的过一小时再试，连续 3 天没成功发一次系统通知，点开是设置「数据」页。那一页列出各位置和它们的状态、「立即备份」；「从备份恢复」选一份替换当前数据（走导入：当前数据改名留着），然后重启。不含模型账号和 Key |
+  | backup target | 备份位置：自动备份去的一个云端（`shared/backup.ts` 的 `BACKUP_PROVIDERS`）：网盘与 NAS 走 WebDAV（坚果云、群晖、威联通、绿联、极空间、飞牛、其他 WebDAV），对象存储走三家的 S3 兼容接口（阿里云 OSS、腾讯云 COS、火山引擎 TOS）。连接记在 `home/backup.json`，密码和 Secret 只进系统钥匙串（`home/backup.bin`）。先连上才保存；能暂停、移除，移除后已经在那里的备份留着。本机的备份默认在 `home/backups`，能改到别处，但不能在数据目录或安装目录里 |
+  | backup password | 备份密码：云端备份的数据密钥由它加密后放在每个位置的 `key.json`；这台电脑把数据密钥存进钥匙串，每天备份不用再输。第一次加云端时设，换电脑时连上已有备份的位置要输入，改了以后旧备份也能用新密码打开；忘了就恢复不了 |
   | library | 本地资料库：数据目录下的 `library/`，Bot 文件工具的相对路径从这里算起（绝对路径能读写别处）；面板「资料库」列出一个 Bot 在这里写过、仍在的文件，由它的 `write_file` 记录算出来 |
   | mention | 回复里的 `[名字](bot:id)`：渲染成头像加名字，点击打开那个 Bot；用户在输入框打 `@` 从菜单（`MentionMenu`，右侧是侧边栏分组）选出的 `@名字` 也叫 mention，以纯文本发出，Bot 按名字认。输入框（contenteditable）里它是不可拆的标签（`MentionChip`：头像加 Bot 色名字），退格一次删掉整个，发出时还原成 `@名字`；用户气泡里 `MentionText` 按名字认出它，画成同样的标签，名字改用气泡文字色加粗 |
   | turn note | 聊天每一轮发给模型时接在输入最后的一段系统记录（`turnNote`）：现在的时间、进行中和最近结束的任务。不存盘，下一轮换新的。API 只从开头起和上次一样的那段读缓存，所以每轮都会变的只放这里；系统提示词从固定的规则排到最常变的（用户资料、记忆、摘要），`prompt.test.ts` 会拦 |
@@ -285,7 +288,7 @@ src/        渲染进程（React）。只 import shared。
 - **点下去，结果要看得见。** 结果自己就在眼前的（开关翻过来、列表变了、窗口开了）不用另说；结果不在眼前的（复制、自动保存、存到别处），就在用户点的地方说一句，过两秒自己消失：用 `ui/useFlash`，比如按钮文字换成「已保存」。失败一定要说出来，不能只进 console。复制只走 `ui/useCopy`，菜单项写 `copy: 文本`，两者都会在原地显示「已复制」或「复制失败」（`conventions.test.ts` 会拦）。
 - **重复的样式抽成组件，不导出 class 字符串常量。** 要的是 `<IconButton>`，不是 `circleBtn`。
 - class 串写在一行，不在模板字符串里换行。
-- 头像和它的装扮（`OutfitPiece.tsx`）、desk（`src/bot/desk/`）和模型厂商的标志（`ModelLogo.tsx`）的图形和配色是插画内容，不受 token 约束。
+- 头像和它的装扮（`OutfitPiece.tsx`）、desk（`src/bot/desk/`）模型厂商的标志（`ModelLogo.tsx`）和备份服务商的标志（`BackupLogo.tsx`）的图形和配色是插画内容，不受 token 约束。
 
 ## 动画
 

@@ -1,5 +1,5 @@
 import { AnimatePresence } from 'motion/react'
-import { type ComponentProps, type FormEvent, useState } from 'react'
+import { type FormEvent, useState } from 'react'
 import type { NengyongBotBridge } from '../../shared/bridge'
 import {
   ACCOUNT_NAME_MAX,
@@ -13,7 +13,7 @@ import { Button, PrimaryButton } from '../ui/Button'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
-import { TextInput } from '../ui/TextInput'
+import { FormField } from './FormField'
 import { ServiceLogo } from './ModelLogo'
 import { usesOf } from './usesOf'
 import { strings } from '../../shared/strings'
@@ -65,7 +65,7 @@ export function AccountForm({ service, account, services, use, bridge, onBack, o
   }
 
   const keyField = (
-    <Field
+    <FormField
       id="account-key"
       label={words.apiKey}
       type={isKeyShown ? 'text' : 'password'}
@@ -83,10 +83,10 @@ export function AccountForm({ service, account, services, use, bridge, onBack, o
       >
         <Icon name={isKeyShown ? 'eyeOff' : 'eye'} size={16} />
       </button>
-    </Field>
+    </FormField>
   )
   const addressField = (
-    <Field
+    <FormField
       id="account-address"
       label={words.address}
       value={baseURL}
@@ -108,7 +108,7 @@ export function AccountForm({ service, account, services, use, bridge, onBack, o
       <div className="flex flex-col gap-3.5 px-5 pt-3">
         {account && <p className="text-sm text-muted">{strings().models.page.usedFor(usedFor)}</p>}
         {service.kind === 'custom' && (
-          <Field
+          <FormField
             id="account-name"
             label={words.name}
             autoFocus={!account}
@@ -197,19 +197,4 @@ function verbOf(service: Service, account: AccountView | null): string {
     default:
       return service.kind satisfies never
   }
-}
-
-/** A labelled one-line input of the form; `children` is an adornment at its right edge. */
-function Field({ id, label, children, ...input }: ComponentProps<'input'> & { id: string; label: string }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm text-soft">
-        {label}
-      </label>
-      <div className="relative">
-        <TextInput id={id} {...input} className="h-9 w-full rounded-md pr-9 pl-3 font-mono" />
-        {children}
-      </div>
-    </div>
-  )
 }

@@ -31,7 +31,8 @@ export function useSettings(
     failedToRead,
   )
   useSubscription(bridge.onEvent, (event) => {
-    if (event.kind === 'open-settings' || (event.kind === 'error' && event.code === 'no-key')) setPage('model')
+    if (event.kind === 'open-settings') setPage(event.page ?? 'model')
+    if (event.kind === 'error' && event.code === 'no-key') setPage('model')
     if (event.kind === 'devices') setDevices(event.devices)
     if (event.kind === 'pairing') setPairing(event.request)
   })

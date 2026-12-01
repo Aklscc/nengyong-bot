@@ -22,6 +22,7 @@ export const main: Strings['main'] = {
       `${file} should hold the full path of the data folder: correct it, or delete it to start over in the default location`,
     folderName: 'Nengyong Bot Data',
     moveInside: 'Cannot move it inside the current data folder',
+    insideApp: 'Cannot go inside the Nengyong Bot install folder: uninstalling deletes everything in it',
     folderExists: (target) => `A folder with that name already exists: ${target}`,
     moveFailed: (reason) => `Moving failed; the data is unchanged: ${reason}`,
     backupName: (stamp) => `Nengyong Bot Backup ${stamp}`,
@@ -30,6 +31,16 @@ export const main: Strings['main'] = {
     noData: (file) => `This folder has no Nengyong Bot data (${file})`,
     importFailed: (reason) => `Importing failed; the data is unchanged: ${reason}`,
     copyFailed: (reason) => `Copying the data failed: ${reason}`,
+  },
+  dataLeftApp: {
+    title: 'Your data moved out of the install folder',
+    detail: (from, to) =>
+      `Your data was in the Nengyong Bot install folder (${from}), which uninstalling deletes. It is now in ${to} and opens from there.`,
+  },
+  dataInApp: {
+    title: 'Your data is still in the install folder',
+    detail: (dataDir, reason) =>
+      `Your data is in the Nengyong Bot install folder (${dataDir}), which uninstalling deletes, and moving it out failed: ${reason}. Change its location in Settings · Data.`,
   },
   dataDialogs: {
     cancel: 'Cancel',

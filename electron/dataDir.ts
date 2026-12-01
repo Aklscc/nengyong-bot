@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { checkDatabase, type Store } from '../harness/store'
+import { checkDatabase, createStore, type Store } from '../harness/store'
 import { strings } from '../shared/strings'
 import { TIMEZONE } from '../shared/timezone'
 
@@ -39,9 +39,10 @@ function movedDataDir(home: string): string | null {
 }
 
 /** Throws a readable reason unless the data dir can move into `parent`; returns where it would go. */
-export function moveTarget(parent: string, dataDir: string): string {
+export function moveTarget(parent: string, dataDir: string, appDir: string): string {
   const target = path.join(parent, strings().main.data.folderName)
   if (isInside(target, dataDir)) throw new Error(strings().main.data.moveInside)
+  if (isInside(target, appDir)) throw new Error(strings().main.data.insideApp)
   if (fs.existsSync(target)) throw new Error(strings().main.data.folderExists(target))
   return target
 }
@@ -64,9 +65,21 @@ export function moveData(store: Store, home: string, dataDir: string, target: st
   fs.rmSync(dataDir, { recursive: true, force: true })
 }
 
+/**
+ * Uninstalling deletes the app folder with whatever the user put in it: a data dir in there moves next to the folder.
+ * Returns where it went, or null when it is not in there.
+ */
+export function moveOutOfApp(home: string, dataDir: string, appDir: string): string | null {
+  if (!isInside(dataDir, appDir)) return null
+  const target = moveTarget(path.dirname(appDir), dataDir, appDir)
+  moveData(createStore(path.join(dataDir, DATABASE_FILE)), home, dataDir, target)
+  return target
+}
+
 /** A full copy into a new dated folder under `parent`; returns its path. */
-export function exportData(store: Store, from: string, parent: string, now = new Date()): string {
+export function exportData(store: Store, from: string, parent: string, appDir: string, now = new Date()): string {
   const target = path.join(parent, strings().main.data.backupName(stamp(now)))
+  if (isInside(target, appDir)) throw new Error(strings().main.data.insideApp)
   if (fs.existsSync(target)) throw new Error(strings().main.data.backupExists(target))
   copyData(store, from, target)
   return target
@@ -126,7 +139,8 @@ function copyData(store: Store, from: string, to: string) {
   }
 }
 
-const isInside = (child: string, parent: string) => {
+/** Whether `child` is `parent` or anywhere under it. */
+export const isInside = (child: string, parent: string) => {
   const relative = path.relative(path.resolve(parent), path.resolve(child))
   return !relative.startsWith('..') && !path.isAbsolute(relative)
 }
