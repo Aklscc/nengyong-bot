@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import { generateText } from 'ai'
+import { generateText, type ModelMessage } from 'ai'
 import type { AttachmentFile } from '../shared/attachment'
 import type { BotModels, Entry, HarnessEvent, Quote } from '../shared/bridge'
 import { type Compaction, type ContextView, joinSections } from '../shared/debug'
@@ -21,7 +21,7 @@ import type { Mcp } from './mcp'
 import { mcpChatTools } from './mcpTools'
 import { miniAppFolder, miniAppOf } from './miniApps'
 import { modelTools } from './modelTools'
-import { systemSections } from './prompt'
+import { systemSections, turnNote } from './prompt'
 import { type ModelChoices, type ModelObject, modelIdOf, runModel } from './runModel'
 import { sessionHeaders } from './sessionHeaders'
 import type { Skills } from './skills'
@@ -124,13 +124,16 @@ export function createHarness(options: HarnessOptions) {
     const main = modelName(getModel())
     const model = bot.model?.model ?? main
     const mcpConfigured = options.mcp.configured()
-    const sections = systemSections(state, store.sidebar(), bot, tasksOfBot, mcpConfigured, current.endedTasksShown, {
+    const sections = systemSections(state, store.sidebar(), bot, mcpConfigured, {
       main,
       chat: bot.model,
       tasks: bot.taskModel,
       accounts: options.models.accounts(),
     })
-    const messages = toMessages(botId, entries, state, workspace)
+    const messages: ModelMessage[] = [
+      ...toMessages(botId, entries, state, workspace),
+      { role: 'user', content: turnNote(tasksOfBot, current.endedTasksShown) },
+    ]
     const tools = {
       ...chatTools({ botId, store, emit, tasks, limits: current, models: options.models }),
       ...modelTools({ botId, store, emit, choices: options.models, onBotModels: showModels }),

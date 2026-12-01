@@ -93,6 +93,10 @@ const systemOf = (model: MockLanguageModelV4, call: number) => {
   return sys?.role === 'system' ? sys.content : ''
 }
 
+/** What a chat call sends before the note on its turn: the transcript after the summary, then the turn's inputs. */
+const transcriptOf = (model: MockLanguageModelV4, call: number) =>
+  model.doStreamCalls[call].prompt.filter((m) => m.role !== 'system').slice(0, -1)
+
 /** The accounts a bot can switch to: DeepSeek, whose model is the main one, and Kimi, with `byModel` as its models. */
 function choicesOf(byModel: Record<string, MockLanguageModelV4> = {}): ModelChoices {
   return {
@@ -335,7 +339,9 @@ describe('harness turn', () => {
 
     const reply = store.history('chief').at(-2)
     expect(reply?.kind === 'user' && reply.quote).toEqual({ seq: 2, text: '三件事。' })
-    const lastUser = model.doStreamCalls[1].prompt.filter((message) => message.role === 'user').at(-1)
+    const lastUser = transcriptOf(model, 1)
+      .filter((message) => message.role === 'user')
+      .at(-1)
     const content = lastUser?.role === 'user' ? lastUser.content : []
     expect(content).toEqual([
       { type: 'text', text: '（用户在回复 chief#2 这条消息，它的开头是：「三件事。」）\n第一件呢' },
@@ -980,7 +986,7 @@ describe('harness turn', () => {
     for (let n = 1; n <= 50; n++)
       store.saveTask({ ...task, id: `t${n}`, title: `调研 ${n}`, status: 'done', createdAt: n, endedAt: n })
     await harness.send('chief', '最近做了什么')
-    expect(systemOf(model, 0).match(/- \[t\d+\] 调研 \d+：/g)).toHaveLength(50)
+    expect(JSON.stringify(model.doStreamCalls[0].prompt.at(-1)).match(/- \[t\d+\] 调研 \d+：/g)).toHaveLength(50)
   })
 
   it('folds old turns into a summary once the transcript grows', async () => {
@@ -998,7 +1004,7 @@ describe('harness turn', () => {
     await harness.send('chief', '继续')
     expect(store.get().bots.chief.summary).toBe('摘要：用户在做开源项目')
     expect(systemOf(model, 0)).toContain('摘要：用户在做开源项目')
-    expect(model.doStreamCalls[0].prompt.filter((m) => m.role !== 'system').length).toBe(80)
+    expect(transcriptOf(model, 0).length).toBe(80)
   })
 
   it('records every model call of a turn, its summary included, as one run on the model with the tokens the API counted', async () => {
@@ -1054,7 +1060,7 @@ describe('harness turn', () => {
       store.append('chief', { kind: 'bot', text: `答 ${i}` })
     }
     await harness.send('chief', '继续')
-    expect(model.doStreamCalls[0].prompt.filter((m) => m.role !== 'system').length).toBe(40)
+    expect(transcriptOf(model, 0).length).toBe(40)
     expect(JSON.stringify(model.doGenerateCalls[0].prompt)).toContain('工具：调用了 read_file')
   })
 })
@@ -1660,7 +1666,16 @@ describe('background tasks', () => {
     const { store, harness } = setup(model)
     await harness.send('chief', '明天有什么安排？')
     await reported(store)
-    expect(JSON.stringify(chatCalls(model)[2].prompt[0])).toContain('查日程：完成')
+    expect(JSON.stringify(chatCalls(model)[2].prompt.at(-1))).toContain('查日程：完成')
+  })
+
+  it('sends a later turn what an earlier one sent before its note unchanged, so the API can read it from its cache', async () => {
+    const model = askSecretary()
+    const { store, harness } = setup(model)
+    await harness.send('chief', '明天有什么安排？')
+    await reported(store)
+    const first = chatCalls(model)[0].prompt.slice(0, -1)
+    expect(chatCalls(model)[2].prompt.slice(0, first.length)).toEqual(first)
   })
 
   it('refuses to start a task as a bot that does not exist', async () => {
