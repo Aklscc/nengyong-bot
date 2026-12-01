@@ -11,6 +11,7 @@ import {
   importData,
   LIBRARY_DIR,
   moveData,
+  moveOutOfApp,
   moveTarget,
   resolveDataDir,
   SKILLS_DIR,
@@ -18,9 +19,12 @@ import {
 
 let home: string
 let dataDir: string
+let appDir: string
 let store: Store
 beforeEach(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'home-'))
+  appDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'install-')), 'Nengyong Bot')
+  fs.mkdirSync(appDir)
   dataDir = resolveDataDir(home)
   store = createStore(path.join(dataDir, DATABASE_FILE))
   store.append('chief', { kind: 'user', text: '你好' })
@@ -36,7 +40,7 @@ it('keeps the data in data/ under the app home', () => {
 
 it('exports a dated folder with the database and the library', () => {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'export-'))
-  const target = exportData(store, dataDir, parent, new Date('2026-11-18T23:05:00+08:00'))
+  const target = exportData(store, dataDir, parent, appDir, new Date('2026-11-18T23:05:00+08:00'))
   expect(path.basename(target)).toBe('Nengyong Bot 备份 2026-11-18 2305')
   expect(entriesIn(target)).toMatchObject([{ text: '你好' }])
   expect(fs.existsSync(path.join(target, LIBRARY_DIR, '周报.md'))).toBe(true)
@@ -45,12 +49,12 @@ it('exports a dated folder with the database and the library', () => {
 it('exports the skills of the bots with the rest', () => {
   fs.mkdirSync(path.join(dataDir, SKILLS_DIR, 'chief', 'pdf'), { recursive: true })
   fs.writeFileSync(path.join(dataDir, SKILLS_DIR, 'chief', 'pdf', 'SKILL.md'), '# PDF')
-  const target = exportData(store, dataDir, fs.mkdtempSync(path.join(os.tmpdir(), 'export-')))
+  const target = exportData(store, dataDir, fs.mkdtempSync(path.join(os.tmpdir(), 'export-')), appDir)
   expect(fs.readFileSync(path.join(target, SKILLS_DIR, 'chief', 'pdf', 'SKILL.md'), 'utf8')).toBe('# PDF')
 })
 
 it('imports a backup in place of the current data and keeps the current data next to it', () => {
-  const backup = exportData(store, dataDir, fs.mkdtempSync(path.join(os.tmpdir(), 'export-')))
+  const backup = exportData(store, dataDir, fs.mkdtempSync(path.join(os.tmpdir(), 'export-')), appDir)
   store.append('chief', { kind: 'user', text: '导出之后的消息' })
   checkBackup(backup, dataDir)
   const kept = importData(store, dataDir, backup, new Date('2026-11-18T23:05:00+08:00'))
@@ -69,7 +73,7 @@ it('refuses to import the data dir into itself', () => {
 })
 
 it('moves the data dir into the chosen folder and opens it there from then on', () => {
-  const target = moveTarget(fs.mkdtempSync(path.join(os.tmpdir(), 'move-')), dataDir)
+  const target = moveTarget(fs.mkdtempSync(path.join(os.tmpdir(), 'move-')), dataDir, appDir)
   moveData(store, home, dataDir, target)
   expect(resolveDataDir(home)).toBe(target)
   expect(entriesIn(target)).toMatchObject([{ text: '你好' }])
@@ -78,17 +82,40 @@ it('moves the data dir into the chosen folder and opens it there from then on', 
 })
 
 it('refuses to move the data dir into itself', () => {
-  expect(() => moveTarget(path.join(dataDir, LIBRARY_DIR), dataDir)).toThrow('当前数据目录里面')
+  expect(() => moveTarget(path.join(dataDir, LIBRARY_DIR), dataDir, appDir)).toThrow('当前数据目录里面')
+})
+
+it('refuses to move the data dir into the app folder, which uninstalling deletes', () => {
+  expect(() => moveTarget(appDir, dataDir, appDir)).toThrow('安装目录')
+})
+
+it('refuses to export a backup into the app folder', () => {
+  expect(() => exportData(store, dataDir, appDir, appDir)).toThrow('安装目录')
+})
+
+it('moves a data dir inside the app folder next to it and opens it there from then on', () => {
+  const inside = path.join(appDir, 'Nengyong Bot 数据')
+  moveData(store, home, dataDir, inside)
+  const outside = path.join(path.dirname(appDir), 'Nengyong Bot 数据')
+  expect(moveOutOfApp(home, inside, appDir)).toBe(outside)
+  expect(resolveDataDir(home)).toBe(outside)
+  expect(entriesIn(outside)).toMatchObject([{ text: '你好' }])
+  expect(fs.existsSync(inside)).toBe(false)
+})
+
+it('leaves a data dir outside the app folder where it is', () => {
+  expect(moveOutOfApp(home, dataDir, appDir)).toBeNull()
+  expect(resolveDataDir(home)).toBe(dataDir)
 })
 
 it('refuses to move onto a folder that already exists', () => {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'move-'))
-  fs.mkdirSync(moveTarget(parent, dataDir))
-  expect(() => moveTarget(parent, dataDir)).toThrow('已有同名的文件夹')
+  fs.mkdirSync(moveTarget(parent, dataDir, appDir))
+  expect(() => moveTarget(parent, dataDir, appDir)).toThrow('已有同名的文件夹')
 })
 
 it('refuses to start on a moved data dir that is gone, instead of creating an empty one', () => {
-  const target = moveTarget(fs.mkdtempSync(path.join(os.tmpdir(), 'move-')), dataDir)
+  const target = moveTarget(fs.mkdtempSync(path.join(os.tmpdir(), 'move-')), dataDir, appDir)
   moveData(store, home, dataDir, target)
   fs.rmSync(target, { recursive: true })
   expect(() => resolveDataDir(home)).toThrow('找不到数据目录')
@@ -107,7 +134,7 @@ it('imports a folder an older Super Bot version used, with the writes still in i
 })
 
 it('leaves an older -wal alone when the imported folder already holds the new database', () => {
-  const backup = exportData(store, dataDir, fs.mkdtempSync(path.join(os.tmpdir(), 'export-')))
+  const backup = exportData(store, dataDir, fs.mkdtempSync(path.join(os.tmpdir(), 'export-')), appDir)
   fs.writeFileSync(path.join(backup, 'superbot.db-wal'), 'not this database’s log')
   importData(store, dataDir, backup)
   expect(fs.readFileSync(path.join(dataDir, 'superbot.db-wal'), 'utf8')).toBe('not this database’s log')
@@ -115,7 +142,7 @@ it('leaves an older -wal alone when the imported folder already holds the new da
 })
 
 it('imports a backup an older Super Bot version exported', () => {
-  const backup = exportData(store, dataDir, fs.mkdtempSync(path.join(os.tmpdir(), 'export-')))
+  const backup = exportData(store, dataDir, fs.mkdtempSync(path.join(os.tmpdir(), 'export-')), appDir)
   fs.renameSync(path.join(backup, DATABASE_FILE), path.join(backup, 'superbot.db'))
   checkBackup(backup, dataDir)
   importData(store, dataDir, backup)

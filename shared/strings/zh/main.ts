@@ -18,6 +18,7 @@ export const main = {
     notAbsolute: (file: string) => `${file} 里应当是数据目录的完整路径，改正它，或删掉它在默认位置从头开始`,
     folderName: 'Nengyong Bot 数据',
     moveInside: '不能移到当前数据目录里面',
+    insideApp: '不能放在 Nengyong Bot 的安装目录里：卸载时那里的文件会被一起删掉',
     folderExists: (target: string) => `已有同名的文件夹：${target}`,
     moveFailed: (reason: string) => `移动失败，数据没有改动：${reason}`,
     backupName: (stamp: string) => `Nengyong Bot 备份 ${stamp}`,
@@ -26,6 +27,16 @@ export const main = {
     noData: (file: string) => `这个文件夹里没有 Nengyong Bot 的数据（${file}）`,
     importFailed: (reason: string) => `导入失败，数据没有改动：${reason}`,
     copyFailed: (reason: string) => `复制数据失败：${reason}`,
+  },
+  dataLeftApp: {
+    title: '数据已移出安装目录',
+    detail: (from: string, to: string) =>
+      `数据原来在 Nengyong Bot 的安装目录里（${from}），卸载时会被一起删掉。现在移到了 ${to}，以后从这里打开。`,
+  },
+  dataInApp: {
+    title: '数据还在安装目录里',
+    detail: (dataDir: string, reason: string) =>
+      `数据在 Nengyong Bot 的安装目录里（${dataDir}），卸载时会被一起删掉，自动移出没有成功：${reason}。请在「设置 · 数据」里把存储位置改到别处。`,
   },
   dataDialogs: {
     cancel: '取消',

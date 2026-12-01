@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { AttachmentFile } from './attachment'
+import type { BackupSnapshotView, BackupTargetInput, BackupView, SavedBackupTarget } from './backup'
 import { Bot, type NewBot, type SectionByName } from './bot'
 import type { ContextView, Trace } from './debug'
 import type { DevicesView, PairingRequest } from './devices'
@@ -76,6 +77,17 @@ export interface NengyongBotBridge {
   moveDataDir: () => Promise<void> // asks for a new place; on success the app restarts with the data there
   exportData: () => Promise<string | null> // asks for a folder; returns the backup's path, null when cancelled
   importData: () => Promise<void> // asks for a backup; on success the app restarts
+  getBackup: () => Promise<BackupView>
+  runBackup: () => Promise<void> // every place now; how each went comes in backup events
+  openBackupDir: () => Promise<void> // shows the backups on this computer in Finder
+  moveBackupDir: () => Promise<string | null> // asks for a new place and moves them there; null when cancelled
+  // connects first and saves only if it works; password: null the first time, then the one the answer asked for
+  saveBackupTarget: (input: BackupTargetInput, password: string | null) => Promise<SavedBackupTarget>
+  removeBackupTarget: (id: string) => Promise<BackupView> // the backups already there stay
+  pauseBackupTarget: (id: string, isPaused: boolean) => Promise<BackupView>
+  changeBackupPassword: (current: string, next: string) => Promise<void> // earlier backups open with the new one too
+  backupSnapshots: (source: string) => Promise<BackupSnapshotView[]> // of LOCAL_BACKUP or a target, newest first
+  restoreBackup: (source: string, snapshotId: string) => Promise<void> // on success the app restarts
   getModelServices: () => Promise<ModelServicesView>
   listModels: (accountId: string) => Promise<string[]> // its chat models; throws a readable reason when it cannot be reached
   // checks the address and key first and saves only if they work; use: also set that use to this account
@@ -200,7 +212,8 @@ export type HarnessEvent =
   | { kind: 'context'; botId: string; context: ContextView } // a chat turn starts with it; again once the API has counted it
   | { kind: 'trace'; botId: string; trace: Trace } // a run of this bot (its chat or one of its tasks) moved on
   | { kind: 'error'; botId: string; message: string; code?: 'no-key' }
-  | { kind: 'open-settings' } // app menu: open the settings window
+  | { kind: 'open-settings'; page?: 'data' } // app menu, or a backup notice: open the settings window
+  | { kind: 'backup'; backup: BackupView } // a backup or restore moved on, or a place changed
   | { kind: 'open-bot'; botId: string } // a system notification was clicked: show this bot
   | { kind: 'devices'; devices: DevicesView } // a device came or went, was removed, or 局域网访问 was switched
   | { kind: 'pairing'; request: PairingRequest | null } // a device asks to be let in; null once answered or expired

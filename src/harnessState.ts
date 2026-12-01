@@ -51,6 +51,7 @@ export type ThreadEvent =
           | 'pairing'
           | 'update-progress'
           | 'update-error'
+          | 'backup'
       }
     >
   // stamped by the listener, so the reducer needs neither the clock nor a random number

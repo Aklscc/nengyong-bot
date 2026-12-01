@@ -1,5 +1,6 @@
 import type { Strings } from '../strings'
 import { app } from './en/app'
+import { backup } from './en/backup'
 import { bot } from './en/bot'
 import { chat } from './en/chat'
 import { common } from './en/common'
@@ -26,6 +27,7 @@ import { usage } from './en/usage'
 /** The interface's words in English: the same keys as the Chinese, which the type holds it to. */
 export const en: Strings = {
   app,
+  backup,
   bot,
   chat,
   common,

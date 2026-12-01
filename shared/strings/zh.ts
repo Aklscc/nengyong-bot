@@ -1,4 +1,5 @@
 import { app } from './zh/app'
+import { backup } from './zh/backup'
 import { bot } from './zh/bot'
 import { chat } from './zh/chat'
 import { common } from './zh/common'
@@ -25,6 +26,7 @@ import { usage } from './zh/usage'
 /** The interface's words in Chinese, by domain: the source of truth for every key. */
 export const zh = {
   app,
+  backup,
   bot,
   chat,
   common,

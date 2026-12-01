@@ -85,6 +85,7 @@ export function useHarness(bridge: NengyongBotBridge, options: Options) {
       case 'pairing':
       case 'update-progress':
       case 'update-error':
+      case 'backup':
         return
       default:
         return event satisfies never

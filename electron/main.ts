@@ -6,7 +6,8 @@ import type { Workspace } from '../harness/workspace'
 import type { HarnessEvent } from '../shared/bridge'
 import { setLanguage } from '../shared/language'
 import { strings } from '../shared/strings'
-import { appHome, DATABASE_FILE, LIBRARY_DIR, resolveDataDir } from './dataDir'
+import { appHome, DATABASE_FILE, LIBRARY_DIR, moveOutOfApp, resolveDataDir } from './dataDir'
+import { createBackups } from './backups'
 import { createDataDirHandlers } from './dataDirHandlers'
 import { createHandlers, type Handler } from './handlers'
 import { lockHome } from './homeLock'
@@ -19,6 +20,7 @@ const ATTACHMENT_SCHEME = 'nengyongbot-attachment' // preload.ts builds the URLs
 const MINI_APP_SCHEME = 'nengyongbot-app' // preload.ts builds the URLs
 // set by scripts/dev.mjs, which starts Electron again when it exits with this code
 const DEV_RESTART_CODE = process.env.NENGYONGBOT_DEV_RESTART_CODE
+const APP_DIR = path.dirname(app.getPath('exe')) // the folder the installer owns
 
 // the installed app holds the profile's localStorage lock while it runs; a dev app sharing it silently keeps localStorage in memory
 if (DEV_URL) app.setPath('userData', `${app.getPath('userData')}-dev`)
@@ -60,10 +62,13 @@ function registerIpc(home: string, dataDir: string, store: Store) {
     emit,
     devUrl: DEV_URL,
   })
+  const backups = createBackups({ home, dataDir, appDir: APP_DIR, store, emit, window: () => win, restart })
+  backups.start()
   const handlers: Record<string, Handler> = {
     ...core.handlers,
     ...access.handlers,
-    ...createDataDirHandlers({ window: () => win, home, dataDir, store, restart }),
+    ...createDataDirHandlers({ window: () => win, home, dataDir, appDir: APP_DIR, store, restart }),
+    ...backups.handlers,
   }
   for (const [name, handle] of Object.entries(handlers))
     ipcMain.handle(`nengyongbot:${name}`, (_e, ...args: unknown[]) => handle(...args))
@@ -84,6 +89,19 @@ function serveMiniApps(store: Store, workspace: Workspace) {
   protocol.handle(MINI_APP_SCHEME, (request) =>
     miniAppResponse(store, workspace, new URL(request.url).pathname.slice(1)),
   )
+}
+
+function moveDataOutOfApp(home: string) {
+  const dataDir = resolveDataDir(home)
+  try {
+    const target = moveOutOfApp(home, dataDir, APP_DIR)
+    if (target === null) return
+    const { title, detail } = strings().main.dataLeftApp
+    dialog.showMessageBoxSync({ type: 'info', message: title, detail: detail(dataDir, target) })
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error)
+    dialog.showErrorBox(strings().main.dataInApp.title, strings().main.dataInApp.detail(dataDir, reason))
+  }
 }
 
 function buildMenu(dataDir: string) {
@@ -211,6 +229,7 @@ app.whenReady().then(() => {
   let dataDir: string
   let store: Store
   try {
+    moveDataOutOfApp(home)
     dataDir = resolveDataDir(home)
     store = createStore(path.join(dataDir, DATABASE_FILE))
   } catch (error) {

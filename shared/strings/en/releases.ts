@@ -2,6 +2,13 @@ import type { Strings } from '../../strings'
 
 export const releases: Strings['releases'] = {
   versions: {
+    '1.0.0-beta.5': {
+      title: 'Daily automatic backups',
+      others: [
+        "Every chat turn now hits the model API's cache: the time and the task list, which change every turn, moved to the end, so the unchanged part before them is billed at the lower cached price",
+        'Updating on Windows no longer deletes folders you put in the install folder. The data folder and exported backups can no longer go in there, and a data folder already in there moves next to the install folder at launch, telling you where it went',
+      ],
+    },
     '1.0.0-beta.4': {
       title: 'A duty for every bot',
       others: [
@@ -48,6 +55,11 @@ export const releases: Strings['releases'] = {
     },
   },
   highlights: {
+    backup: {
+      title: 'Automatic backups: one a day, on this computer and in the cloud',
+      text: 'Settings · Data now backs up automatically: once a day the database, library and skills are saved on this computer, and at the same time to the cloud if you like: WebDAV drives and NAS such as Jianguoyun, Synology, QNAP, UGREEN, ZSpace and fnOS, or Alibaba Cloud OSS, Tencent Cloud COS and Volcengine TOS. Unchanged files are stored only once, and before anything goes to the cloud it is encrypted on this computer with your backup password, so the cloud holds only data it cannot read. Each computer keeps its last 7 days, and several computers backing up to the same place do not overwrite each other. If backups fail 3 days in a row a notification tells you, and Back up now works any time. To go back to a day, click Restore from a backup and pick one; your current data is kept under a new name. On a new computer, connect the same place and enter the backup password to restore. Model accounts and keys are not in the backup.',
+      alt: 'Automatic backups in Settings · Data: this computer and Jianguoyun both backed up yesterday; restoring picks a backup by day; adding a cloud backup offers drives, NAS and object storage',
+    },
     duty: {
       title: 'Duty: what a bot must achieve, and how you check it',
       text: 'Every bot has a duty, written like OKRs: one line on why it is here, up to 3 objectives with 1–4 key results each (a number, a time window and where the number comes from), and what is not its job. A new bot first asks you what result you want, works it out with you step by step and shows you a duty card; nothing counts until you click Agree, and each agreement is a new version. From then on it works by its duty and reports progress, and Core · Duty in the panel shows which key results are met. Turn on Weekly review and every Monday at 9:00 it checks each key result and brings you a new card when something should change.',

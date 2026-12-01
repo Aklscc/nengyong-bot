@@ -9,12 +9,13 @@ interface Options {
   window: () => BrowserWindow | null
   home: string
   dataDir: string
+  appDir: string
   store: Store
   restart: () => void
 }
 
 /** The data dir actions of the settings window. Folders come from native dialogs, never as paths from the renderer. */
-export function createDataDirHandlers({ window, home, dataDir, store, restart }: Options) {
+export function createDataDirHandlers({ window, home, dataDir, appDir, store, restart }: Options) {
   const pickFolder = async (title: string, buttonLabel: string) => {
     const options = { title, buttonLabel, properties: ['openDirectory' as const, 'createDirectory' as const] }
     const parent = window()
@@ -48,7 +49,7 @@ export function createDataDirHandlers({ window, home, dataDir, store, restart }:
     moveDataDir: async () => {
       const parent = await pickFolder(strings().main.dataDialogs.movePick, strings().main.dataDialogs.movePickButton)
       if (!parent) return
-      const target = moveTarget(parent, dataDir)
+      const target = moveTarget(parent, dataDir, appDir)
       const detail = strings().main.dataDialogs.moveDetail(target, dataDir)
       const isConfirmed = await confirm(
         strings().main.dataDialogs.moveConfirm,
@@ -70,7 +71,7 @@ export function createDataDirHandlers({ window, home, dataDir, store, restart }:
         strings().main.dataDialogs.exportPickButton,
       )
       if (!parent) return null
-      const target = exportData(store, dataDir, parent)
+      const target = exportData(store, dataDir, parent, appDir)
       shell.showItemInFolder(target)
       return target
     },
