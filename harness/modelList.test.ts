@@ -35,6 +35,37 @@ describe('listModels', () => {
     await expect(listModels(account)).resolves.toEqual(['claude-x', 'gpt-5'])
   })
 
+  it('reads Codex model catalogs by slug, skips hidden models and still prefers a non-empty id', async () => {
+    fetchMock.mockResolvedValue(
+      json({
+        models: [
+          { id: null, slug: 'deepseek/deepseek-v4.1-flash-1017', visibility: 'list' },
+          { slug: 'hidden-model', visibility: 'hide' },
+          { id: 'id-wins', slug: 'slug-loses', visibility: 'list' },
+          { id: '', slug: 'empty-id-falls-back' },
+        ],
+      }),
+    )
+    await expect(listModels(account)).resolves.toEqual([
+      'deepseek/deepseek-v4.1-flash-1017',
+      'empty-id-falls-back',
+      'id-wins',
+    ])
+  })
+
+  it('falls back to models when data has no usable ids, but keeps data when it does', async () => {
+    fetchMock.mockResolvedValue(json({ data: [], models: [{ slug: 'fallback-model' }] }))
+    await expect(listModels(account)).resolves.toEqual(['fallback-model'])
+
+    fetchMock.mockResolvedValue(json({ data: [{ id: 'openai-model' }], models: [{ slug: 'codex-model' }] }))
+    await expect(listModels(account)).resolves.toEqual(['openai-model'])
+  })
+
+  it('accepts a bare array of ids, slugs and strings', async () => {
+    fetchMock.mockResolvedValue(json(['x', { id: 'y' }, { slug: 'z' }]))
+    await expect(listModels(account)).resolves.toEqual(['x', 'y', 'z'])
+  })
+
   it('checks an OpenRouter key at /key, as OpenRouter lists its models to anyone', async () => {
     fetchMock.mockResolvedValueOnce(json({ data: [{ id: 'openai/gpt-5' }] })).mockResolvedValueOnce(json({}, 401))
     const openrouter = {

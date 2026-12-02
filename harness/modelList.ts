@@ -4,7 +4,10 @@ import type { ServiceId } from '../shared/modelServices'
 
 const TIMEOUT_MS = 10_000
 
-const ModelList = z.object({ data: z.array(z.object({ id: z.string() })) })
+const ListedModel = z.union([z.string(), z.record(z.string(), z.unknown())])
+const ListedModels = z.array(ListedModel)
+const DataList = z.object({ data: ListedModels })
+const ModelsList = z.object({ models: ListedModels })
 
 const statusErrors = (): Record<number, string> => ({
   400: strings().harness.modelList.invalidKey,
@@ -25,9 +28,7 @@ export async function listModels({ service, apiKey, baseURL }: Endpoint): Promis
   const body = await getJson(`${baseURL}/models`, apiKey)
   // OpenRouter lists its models to anyone, so only /key shows whether the key works
   if (service === 'openrouter') await getJson(`${baseURL}/key`, apiKey)
-  const list = ModelList.safeParse(body)
-  if (!list.success) return []
-  const ids = list.data.data.map((listed) => listed.id).filter((id) => !NOT_FOR_CHAT.test(id))
+  const ids = modelIdsOf(body).filter((id) => !NOT_FOR_CHAT.test(id))
   return [...new Set(ids)].sort((a, b) => a.localeCompare(b))
 }
 
@@ -35,6 +36,40 @@ interface Endpoint {
   service: ServiceId
   apiKey: string
   baseURL: string
+}
+
+/** Model ids from the OpenAI (`data`), bare-array, Anthropic (`models`) and Codex (`models[].slug`) response shapes. */
+function modelIdsOf(body: unknown): string[] {
+  const data = DataList.safeParse(body)
+  const dataIds = data.success ? modelIdsIn(data.data.data) : []
+  if (dataIds.length > 0) return dataIds
+
+  const bare = ListedModels.safeParse(body)
+  if (bare.success) return modelIdsIn(bare.data)
+
+  const models = ModelsList.safeParse(body)
+  return models.success ? modelIdsIn(models.data.models) : []
+}
+
+function modelIdsIn(listed: z.output<typeof ListedModels>): string[] {
+  const ids: string[] = []
+  for (const model of listed) {
+    const id = modelIdOf(model)
+    if (id !== null) ids.push(id)
+  }
+  return ids
+}
+
+function modelIdOf(model: z.output<typeof ListedModel>): string | null {
+  if (typeof model === 'string') return nonEmpty(model)
+  if (model.visibility === 'hide') return null
+  const id = typeof model.id === 'string' ? nonEmpty(model.id) : null
+  return id ?? (typeof model.slug === 'string' ? nonEmpty(model.slug) : null)
+}
+
+function nonEmpty(value: string): string | null {
+  const trimmed = value.trim()
+  return trimmed === '' ? null : trimmed
 }
 
 async function getJson(url: string, apiKey: string): Promise<unknown> {
