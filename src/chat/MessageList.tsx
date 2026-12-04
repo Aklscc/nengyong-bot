@@ -14,12 +14,15 @@ import { useMentions } from './MentionContext'
 import { MentionText } from './MentionText'
 import { MessageActions } from './MessageActions'
 import { SelectableRow } from './SelectableRow'
+import { type StreamedReplies, useStreamedReply } from './streamedReplies'
 import { AskLine } from './AskLine'
 import type { Selection, SelectionEvent } from './selection'
 import { strings } from '../../shared/strings'
 
 interface Props {
   messages: Message[]
+  botId: string
+  streamedReplies: StreamedReplies
   bubbleColor?: string // fills the user's bubbles; without one they are ink
   selection: Selection | null // null: not in selection mode
   onQuote: (seq: number, text: string) => void
@@ -57,6 +60,8 @@ type ItemProps = Omit<Props, 'messages'> & { message: Message; previous?: Messag
 function MessageItem({
   message,
   previous,
+  botId,
+  streamedReplies,
   bubbleColor,
   selection,
   onQuote,
@@ -161,6 +166,14 @@ function MessageItem({
         </SelectableRow>
       )
     }
+    case 'streaming':
+      return (
+        <SelectableRow {...row(undefined)} side="start">
+          <div className="rounded-2xl bg-bubble px-3.5 py-2.5 break-words shadow-ring">
+            <StreamedReply replies={streamedReplies} botId={botId} />
+          </div>
+        </SelectableRow>
+      )
     case 'ask':
       return (
         <motion.div {...enter} className="my-1 max-w-[min(600px,80%)] self-start">
@@ -170,6 +183,10 @@ function MessageItem({
     default:
       return message satisfies never
   }
+}
+
+function StreamedReply({ replies, botId }: { replies: StreamedReplies; botId: string }) {
+  return <Markdown text={useStreamedReply(replies, botId)} />
 }
 
 const CARDS_PER_REPLY = 2

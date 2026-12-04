@@ -20,6 +20,7 @@ export type Message =
       suggestions?: string[]
     }
   | { kind: 'user'; text: string; seq: number; at: number; quote?: Quote; attachments?: string[]; sentBy?: string } // attachments: library paths; sentBy: the mini app that sent it for the user
+  | { kind: 'streaming' } // the reply being streamed: its bubble reads the text from StreamedReplies itself
   | { kind: 'queued'; text: string } // sent while the bot is busy; its next turn reads it
   | { kind: 'note'; text: string } // grey line across the chat: the time, a task's start and end, a routine's start, an error, the queued line
   | { kind: 'from-bot'; from: string; text: string } // a request delegated by another bot
@@ -35,7 +36,7 @@ export interface AskOutcome {
 
 /** What the chat view renders for one bot: its transcript (or a greeting), the reply being streamed, queued messages, the last error. */
 export function chatMessages(
-  thread: Pick<Thread, 'entries' | 'streaming' | 'queued' | 'error'>,
+  thread: Pick<Thread, 'entries' | 'isStreaming' | 'queued' | 'error'>,
   bot: Bot,
   bots: Bot[],
   now = Date.now(),
@@ -45,7 +46,7 @@ export function chatMessages(
     kind: 'bot',
     text: strings().chat.messages.greeting(bot.name),
   }
-  const streaming: Message[] = thread.streaming ? [{ kind: 'bot', text: thread.streaming }] : []
+  const streaming: Message[] = thread.isStreaming ? [{ kind: 'streaming' }] : []
   const queued: Message[] = thread.queued.length
     ? [
         ...thread.queued.map((text): Message => ({ kind: 'queued', text })),

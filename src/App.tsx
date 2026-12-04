@@ -8,7 +8,7 @@ import type { SidebarState } from '../shared/sidebar'
 import { BotPanel } from './bot/BotPanel'
 import { BotActivityContext, useBotActivities } from './bot/botActivity'
 import { PanelFrame } from './bot/PanelFrame'
-import { PanelWidth, panelMaxWidth } from './bot/PanelResizer'
+import { PanelWidth } from './bot/PanelResizer'
 import { usePanelNav } from './bot/usePanelNav'
 import { ChatView } from './chat/ChatView'
 import { createDrafts, fillWith } from './chat/drafts'
@@ -51,7 +51,6 @@ import {
 import { useDocumentTheme } from './ui/useDocumentTheme'
 import { usePersistentState } from './ui/usePersistentState'
 import { useWindowFocus } from './ui/useWindowFocus'
-import { useWindowWidth } from './ui/useWindowWidth'
 import { useHarness } from './useHarness'
 import { strings } from '../shared/strings'
 
@@ -81,7 +80,6 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
   const [panelWidth, setPanelWidth] = usePersistentState('panelWidth', PanelWidth)
   const [preferences, setPreferences] = usePersistentState('preferences', Preferences)
   const [miniAppRunsState, dispatchMiniAppRuns] = useReducer(miniAppRuns, EMPTY_RUNS)
-  const windowWidth = useWindowWidth()
   const theme = useDocumentTheme(preferences.theme)
   const activity = useBotActivities()
   const notices = useIslandNotices()
@@ -170,6 +168,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                 bot={bot}
                 sidebar={sidebar}
                 thread={thread}
+                streamedReplies={harness.streamedReplies}
                 bubbleColor={preferences.accent === 'bot' ? bot.color : undefined}
                 sendKey={preferences.sendKey}
                 attachmentUrl={bridge.attachmentUrl}
@@ -212,7 +211,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
               <PanelFrame
                 isOpen={panelOpen}
                 width={panelWidth}
-                maxWidth={panelMaxWidth(windowWidth, collapsed ? COLLAPSED_RAIL_WIDTH : RAIL_WIDTH + sidebarWidth)}
+                sidebarWidth={collapsed ? COLLAPSED_RAIL_WIDTH : RAIL_WIDTH + sidebarWidth}
                 onCommit={setPanelWidth}
                 onClose={() => setPanelOpen(false)}
               >

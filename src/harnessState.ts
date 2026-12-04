@@ -9,7 +9,7 @@ export type Threads = Record<string, Thread>
 
 export interface Thread {
   entries: Entry[]
-  streaming: string // the reply being streamed right now
+  isStreaming: boolean // a reply is being streamed right now; its text is in StreamedReplies, so a token renders only its bubble
   queued: string[] // sent while a turn runs; the next turn reads them
   error?: string
   progress?: Progress // set while a turn is running
@@ -65,7 +65,7 @@ export type ThreadEvent =
 
 export const EMPTY_THREAD: Thread = {
   entries: [],
-  streaming: '',
+  isStreaming: false,
   queued: [],
   preview: '',
   panel: {
@@ -89,10 +89,10 @@ export function harnessState(state: Threads, event: ThreadEvent): Threads {
       const entries = merge(threadOf(state, event.botId).entries, [event.entry])
       if (event.entry.kind !== 'bot') return patch(state, event.botId, { entries })
       // the committed reply replaces the streamed draft in the same render, so the bubble does not blink
-      return patch(state, event.botId, { entries, streaming: '', preview: event.entry.text })
+      return patch(state, event.botId, { entries, isStreaming: false, preview: event.entry.text })
     }
     case 'streaming':
-      return patch(state, event.botId, { streaming: event.text })
+      return patch(state, event.botId, { isStreaming: event.text !== '' })
     case 'queued':
       return patch(state, event.botId, { queued: event.texts })
     case 'busy': {

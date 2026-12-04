@@ -31,12 +31,14 @@ import { SelectBar } from './SelectBar'
 import { selectableMessages, selectionOf } from './selection'
 import { ShareDialog } from './ShareDialog'
 import { type DraftChange, type Drafts, fillWith, useDraft } from './drafts'
+import type { StreamedReplies } from './streamedReplies'
 import { strings } from '../../shared/strings'
 
 interface Props {
   bot: Bot
   sidebar: SidebarState // its bots resolve [name](bot:id) mentions in replies; an @ in the message box offers them
   thread: Thread
+  streamedReplies: StreamedReplies
   bubbleColor?: string // fills the user's bubbles; without one they are ink
   sendKey: SendKey
   attachmentUrl: (path: string) => string
@@ -65,6 +67,7 @@ export function ChatView({
   bot,
   sidebar,
   thread,
+  streamedReplies,
   bubbleColor,
   sendKey,
   attachmentUrl,
@@ -213,6 +216,8 @@ export function ChatView({
             <MessageList
               key={bot.id}
               messages={messages}
+              botId={bot.id}
+              streamedReplies={streamedReplies}
               bubbleColor={bubbleColor}
               selection={selection}
               onQuote={startQuote}

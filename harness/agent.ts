@@ -30,6 +30,7 @@ import type { Store } from './store'
 import { createTaskRunner, RECENT_TASKS } from './tasks'
 import { clip } from './textWindow'
 import { entryText, speaker, toMessages } from './transcriptText'
+import { streamingThrottle } from './streamingThrottle'
 import { runTurn } from './turn'
 import type { EntryInput } from './types'
 import { usageOf } from './usage'
@@ -180,7 +181,7 @@ export function createHarness(options: HarnessOptions) {
         maxSteps,
         silenceSeconds: limits().modelSilenceSeconds,
         stopSignal: stop.signal,
-        onStreaming: (text) => emit({ kind: 'streaming', botId, text }),
+        onStreaming: streamingThrottle((text) => emit({ kind: 'streaming', botId, text })),
         onEntry: (entry) => emit({ kind: 'entry', botId, entry }),
         onActivity: (activity) => emit({ kind: 'activity', botId, activity }),
         trace: {

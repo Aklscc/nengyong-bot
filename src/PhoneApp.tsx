@@ -129,6 +129,7 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
                     bot={bot}
                     sidebar={sidebar}
                     thread={thread}
+                    streamedReplies={harness.streamedReplies}
                     bubbleColor={PREFERENCES.accent === 'bot' ? bot.color : undefined}
                     sendKey={PREFERENCES.sendKey}
                     attachmentUrl={bridge.attachmentUrl}

@@ -6,6 +6,7 @@ import { BYTES_PER_MB, DEFAULT_LIMITS, type Limits, MESSAGE_MAX_CHARS } from '..
 import type { SidebarState } from '../shared/sidebar'
 import { EMPTY_THREAD, harnessState } from './harnessState'
 import { ipcErrorMessage } from './ipcErrorMessage'
+import { createStreamedReplies } from './chat/streamedReplies'
 import { strings } from '../shared/strings'
 
 interface Options {
@@ -27,6 +28,7 @@ interface Options {
 export function useHarness(bridge: NengyongBotBridge, options: Options) {
   const [threads, dispatch] = useReducer(harnessState, {})
   const [limits, setLimits] = useState(DEFAULT_LIMITS)
+  const [streamedReplies] = useState(createStreamedReplies)
   const loaded = useRef(new Set<string>())
   // by botId#seq, the last ignoreAsk call: the next one waits for it, so an undo never reaches the harness before the ignore
   const ignoreCalls = useRef(new Map<string, Promise<boolean>>())
@@ -63,8 +65,10 @@ export function useHarness(bridge: NengyongBotBridge, options: Options) {
         return options.onBotDismissed(event.botId)
       case 'open-bot':
         return options.onOpenBot(event.botId)
-      case 'error':
       case 'streaming':
+        if (streamedReplies.set(event.botId, event.text)) dispatch(event)
+        return
+      case 'error':
       case 'queued':
       case 'activity':
       case 'routines':
@@ -143,6 +147,7 @@ export function useHarness(bridge: NengyongBotBridge, options: Options) {
 
   return {
     thread: (botId: string) => threads[botId] ?? EMPTY_THREAD,
+    streamedReplies,
     reportFailure,
     limits,
     saveLimits: async (next: Limits) => setLimits(await bridge.setLimits(next)),

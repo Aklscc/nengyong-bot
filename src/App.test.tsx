@@ -273,6 +273,8 @@ describe('App on a scripted bridge', () => {
     await emit({ kind: 'streaming', botId: 'chief', text: '正在' })
     const list = screen.getByTestId('messages')
     expect(within(list).getByText('正在')).toBeInTheDocument()
+    await emit({ kind: 'streaming', botId: 'chief', text: '正在写' })
+    expect(within(list).getByText('正在写')).toBeInTheDocument()
 
     await emit({ kind: 'streaming', botId: 'chief', text: '' })
     await emit({
@@ -280,7 +282,7 @@ describe('App on a scripted bridge', () => {
       botId: 'chief',
       entry: { ...stamp(2), kind: 'bot', text: '**已完成**，交给 [秘书](bot:secretary)' },
     })
-    expect(within(list).queryByText('正在')).not.toBeInTheDocument()
+    expect(within(list).queryByText('正在写')).not.toBeInTheDocument()
     expect(within(list).getByText('已完成').tagName).toBe('STRONG')
     expect(within(list).getByText('秘书Bot')).toBeInTheDocument() // mention resolved to the bot's current name
 
@@ -290,6 +292,17 @@ describe('App on a scripted bridge', () => {
       entry: { ...stamp(3), kind: 'bot', text: '我先建 [健身教练](bot) 再说' },
     })
     expect(within(list).getByText('健身教练').closest('a')).toBeNull() // id-less mention resolved by name, not a link
+  })
+
+  it('ends a streamed reply whose start and end arrive before the window renders', async () => {
+    renderApp()
+    await act(() =>
+      listeners.forEach((listener) => {
+        listener({ kind: 'streaming', botId: 'chief', text: '正在' })
+        listener({ kind: 'streaming', botId: 'chief', text: '' })
+      }),
+    )
+    expect(within(screen.getByTestId('messages')).queryByText('正在')).not.toBeInTheDocument()
   })
 
   it('opens the mentioned bot when its mention in a reply is clicked', async () => {
