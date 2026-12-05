@@ -35,28 +35,52 @@ describe('listModels', () => {
     await expect(listModels(account)).resolves.toEqual(['claude-x', 'gpt-5'])
   })
 
-  it('reads Codex model catalogs by slug, skips hidden models and still prefers a non-empty id', async () => {
+  it('reads a catalog that names its models by slug', async () => {
+    fetchMock.mockResolvedValue(
+      json({ models: [{ id: null, slug: 'deepseek/deepseek-v4.1-flash-1017', visibility: 'list' }] }),
+    )
+    await expect(listModels(account)).resolves.toEqual(['deepseek/deepseek-v4.1-flash-1017'])
+  })
+
+  it('leaves out the models a catalog keeps off its list', async () => {
     fetchMock.mockResolvedValue(
       json({
         models: [
-          { id: null, slug: 'deepseek/deepseek-v4.1-flash-1017', visibility: 'list' },
-          { slug: 'hidden-model', visibility: 'hide' },
-          { id: 'id-wins', slug: 'slug-loses', visibility: 'list' },
-          { id: '', slug: 'empty-id-falls-back' },
+          { slug: 'listed', visibility: 'list' },
+          { slug: 'hidden', visibility: 'hide' },
+          { slug: 'unlisted', visibility: 'none' },
         ],
       }),
     )
-    await expect(listModels(account)).resolves.toEqual([
-      'deepseek/deepseek-v4.1-flash-1017',
-      'empty-id-falls-back',
-      'id-wins',
-    ])
+    await expect(listModels(account)).resolves.toEqual(['listed'])
   })
 
-  it('falls back to models when data has no usable ids, but keeps data when it does', async () => {
+  it('prefers the id to the slug', async () => {
+    fetchMock.mockResolvedValue(json({ models: [{ id: 'id-wins', slug: 'slug-loses' }] }))
+    await expect(listModels(account)).resolves.toEqual(['id-wins'])
+  })
+
+  it('falls back to the slug when the id is blank', async () => {
+    fetchMock.mockResolvedValue(json({ models: [{ id: ' ', slug: 'from-slug' }] }))
+    await expect(listModels(account)).resolves.toEqual(['from-slug'])
+  })
+
+  it('trims the spaces around a model id', async () => {
+    fetchMock.mockResolvedValue(json({ data: [{ id: ' gpt-5 ' }] }))
+    await expect(listModels(account)).resolves.toEqual(['gpt-5'])
+  })
+
+  it('keeps the other models when one entry is malformed', async () => {
+    fetchMock.mockResolvedValue(json({ data: [{ id: 'a' }, null, 5, ['b'], { id: 7 }, { id: 'c' }] }))
+    await expect(listModels(account)).resolves.toEqual(['a', 'c'])
+  })
+
+  it('reads models when data lists none it can use', async () => {
     fetchMock.mockResolvedValue(json({ data: [], models: [{ slug: 'fallback-model' }] }))
     await expect(listModels(account)).resolves.toEqual(['fallback-model'])
+  })
 
+  it('keeps data over models when data lists models', async () => {
     fetchMock.mockResolvedValue(json({ data: [{ id: 'openai-model' }], models: [{ slug: 'codex-model' }] }))
     await expect(listModels(account)).resolves.toEqual(['openai-model'])
   })

@@ -4,7 +4,18 @@ import type { ServiceId } from '../shared/modelServices'
 
 const TIMEOUT_MS = 10_000
 
-const ListedModel = z.union([z.string(), z.record(z.string(), z.unknown())])
+const ModelName = z.string().trim().min(1)
+const ListedModel = z
+  .union([
+    ModelName,
+    z.object({
+      id: ModelName.nullish().catch(null),
+      slug: ModelName.nullish().catch(null),
+      visibility: z.unknown().optional(),
+    }),
+  ])
+  .nullable()
+  .catch(null)
 const ListedModels = z.array(ListedModel)
 const DataList = z.object({ data: ListedModels })
 const ModelsList = z.object({ models: ListedModels })
@@ -38,7 +49,7 @@ interface Endpoint {
   baseURL: string
 }
 
-/** Model ids from the OpenAI (`data`), bare-array, Anthropic (`models`) and Codex (`models[].slug`) response shapes. */
+/** Model ids from the OpenAI (`data[].id`), bare-array and Codex (`models[].slug`) response shapes. */
 function modelIdsOf(body: unknown): string[] {
   const data = DataList.safeParse(body)
   const dataIds = data.success ? modelIdsIn(data.data.data) : []
@@ -52,24 +63,14 @@ function modelIdsOf(body: unknown): string[] {
 }
 
 function modelIdsIn(listed: z.output<typeof ListedModels>): string[] {
-  const ids: string[] = []
-  for (const model of listed) {
-    const id = modelIdOf(model)
-    if (id !== null) ids.push(id)
-  }
-  return ids
+  return listed.flatMap((model) => modelIdOf(model) ?? [])
 }
 
 function modelIdOf(model: z.output<typeof ListedModel>): string | null {
-  if (typeof model === 'string') return nonEmpty(model)
-  if (model.visibility === 'hide') return null
-  const id = typeof model.id === 'string' ? nonEmpty(model.id) : null
-  return id ?? (typeof model.slug === 'string' ? nonEmpty(model.slug) : null)
-}
-
-function nonEmpty(value: string): string | null {
-  const trimmed = value.trim()
-  return trimmed === '' ? null : trimmed
+  if (model === null || typeof model === 'string') return model
+  // Codex catalogs show only "list" models in their picker; "hide" and "none" stay out
+  if (model.visibility === 'hide' || model.visibility === 'none') return null
+  return model.id ?? model.slug ?? null
 }
 
 async function getJson(url: string, apiKey: string): Promise<unknown> {
