@@ -23,7 +23,7 @@ import { type Decisions, useDecisions } from '../useDecisions'
 import { useKeyDown } from '../ui/useKeyDown'
 import { useNow } from '../ui/useNow'
 import { useStickToBottom } from '../ui/useStickToBottom'
-import { chatMessages } from './chatMessages'
+import { chatMessages, type Message } from './chatMessages'
 import { Composer } from './Composer'
 import { MentionContext } from './MentionContext'
 import { MessageList } from './MessageList'
@@ -265,6 +265,7 @@ export function ChatView({
         <Composer
           key={`${bot.id}:${draft.fills}`}
           initialDraft={draft.text}
+          history={sentTexts(messages)}
           placeholder={draft.quote ? words.replyPlaceholder : words.messagePlaceholder(bot.name)}
           quote={draft.quote ? plainText(draft.quote.text) : undefined}
           viewing={viewing && <ViewingMiniApp app={viewing} />}
@@ -316,6 +317,17 @@ export function ChatView({
       </AnimatePresence>
     </main>
   )
+}
+
+/** What the user wrote in this chat, oldest first, for Up in the message box to bring back; a repeat in a row counts once. */
+function sentTexts(messages: Message[]): string[] {
+  return messages
+    .flatMap((message) =>
+      ((message.kind === 'user' && !message.sentBy) || message.kind === 'queued') && message.text.trim()
+        ? [message.text]
+        : [],
+    )
+    .filter((text, index, texts) => text !== texts[index - 1])
 }
 
 /** Things to try under the onboarding's greeting: picking one puts it in the message box, it is not sent. */
