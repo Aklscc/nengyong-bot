@@ -33,19 +33,22 @@ echo '{"role":"meta","type":"session.resume_hint","session_id":"session_1"}'
 
 let bin: string
 let repo: string
+let home: string
 let agents: ReturnType<typeof createCodingAgents>
 
 beforeAll(() => {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'coding-agents-')))
   bin = path.join(dir, 'bin')
   repo = path.join(dir, 'repo')
+  home = path.join(dir, 'home')
   fs.mkdirSync(bin)
   fs.mkdirSync(repo)
+  fs.mkdirSync(home)
   fs.writeFileSync(path.join(bin, 'claude'), FAKE_CLAUDE, { mode: 0o755 })
   fs.writeFileSync(path.join(bin, 'kimi'), FAKE_KIMI, { mode: 0o755 })
   vi.stubEnv('SHELL', '/bin/sh') // the user's own login shell may take seconds to start
   vi.stubEnv('PATH', `${bin}:/usr/bin:/bin`)
-  agents = createCodingAgents()
+  agents = createCodingAgents({ home, isExistingUser: true })
 })
 
 const run = (prompt: string, patch: Partial<Parameters<typeof agents.run>[0]> = {}) =>
@@ -71,6 +74,7 @@ it('lists the coding agents it finds on the PATH with their versions, and the on
     name: 'Claude Code',
     version: '2.1.336',
     path: path.join(bin, 'claude'),
+    isAdded: true,
   })
   expect(listed.find((agent) => agent.id === 'kimi')).toMatchObject({ kind: 'installed', version: '2.5.2' })
   expect(listed.find((agent) => agent.id === 'agy')).toEqual({ kind: 'missing', id: 'agy', name: 'Antigravity' })
@@ -150,7 +154,45 @@ it('keeps a prompt that starts with a slash from being read as a command', async
   expect(read('prompt.txt')).toBe(' /review')
 })
 
-it('finds an agent installed after it started once the 工具 page looks again', async () => {
+it('gives a new user no coding agent until one is added, and remembers the ones added', async () => {
+  const newHome = fs.mkdtempSync(path.join(os.tmpdir(), 'coding-agents-home-'))
+  const fresh = createCodingAgents({ home: newHome, isExistingUser: false })
+  expect(await fresh.found()).toEqual([])
+  expect((await fresh.view()).find((agent) => agent.id === 'claude')).toMatchObject({ isAdded: false })
+
+  await fresh.setAdded('kimi', true)
+  expect((await fresh.found()).map(({ id }) => id)).toEqual(['kimi'])
+  const reopened = createCodingAgents({ home: newHome, isExistingUser: true })
+  expect((await reopened.found()).map(({ id }) => id)).toEqual(['kimi'])
+
+  await fresh.setAdded('kimi', false)
+  expect(await fresh.found()).toEqual([])
+})
+
+it('refuses to run a coding agent the user did not add', async () => {
+  const fresh = createCodingAgents({
+    home: fs.mkdtempSync(path.join(os.tmpdir(), 'coding-agents-home-')),
+    isExistingUser: false,
+  })
+  await expect(
+    fresh.run({
+      agentId: 'claude',
+      prompt: 'hi',
+      cwd: repo,
+      sessionId: null,
+      timeoutMs: 10_000,
+      maxChars: 1000,
+      onEvent: () => {},
+      onOutput: () => {},
+    }),
+  ).rejects.toThrow('没把它加进连接器')
+})
+
+it('refuses to add a coding agent it does not know', () => {
+  expect(() => agents.setAdded('vim', true)).toThrow()
+})
+
+it('finds an agent installed after it started once the 连接器 page looks again', async () => {
   const later = fs.mkdtempSync(path.join(os.tmpdir(), 'coding-agents-later-'))
   fs.writeFileSync(path.join(later, 'agy'), '#!/bin/sh\necho 1.5.24\n', { mode: 0o755 })
   vi.stubEnv('PATH', `${bin}:${later}:/usr/bin:/bin`)

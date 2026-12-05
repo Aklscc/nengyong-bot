@@ -1,0 +1,236 @@
+import { AnimatePresence } from 'motion/react'
+import { type ReactNode, useState } from 'react'
+import type { ConnectorCategory, ConnectorKind } from '../../shared/connectors'
+import { strings } from '../../shared/strings'
+import { ipcErrorMessage } from '../ipcErrorMessage'
+import { Button, PrimaryButton } from '../ui/Button'
+import { Icon } from '../ui/Icon'
+import { Segmented } from '../ui/Segmented'
+import { AddConnectorDialog } from './AddConnectorDialog'
+import { ConnectorLogo } from './ConnectorLogo'
+import { type ConnectorEntry, entriesOf, foundAgents, statusOf } from './connectorEntries'
+import { KindTag } from './KindTag'
+import { ManageConnectorDialog } from './ManageConnectorDialog'
+import { SettingsPage } from './SettingsSection'
+import { useConnectors } from './useConnectors'
+
+type Bridge = Parameters<typeof useConnectors>[0]
+type Open = { kind: 'add'; category: ConnectorCategory | 'all' } | { kind: 'manage'; key: string }
+
+const SHOWCASE = ['figma', 'notion', 'claude', 'playwright', 'github']
+
+/** The 连接器 page: the connectors the user added, each with how it is doing; adding one opens the directory. */
+export function ConnectorsSettings({ bridge }: { bridge: Bridge }) {
+  const words = strings().connectors.page
+  const connectors = useConnectors(bridge)
+  const [open, setOpen] = useState<Open | null>(null)
+  const [tab, setTab] = useState<ConnectorKind | 'all'>('all')
+  const [fixing, setFixing] = useState<string | null>(null) // the key of the row whose login or reconnect is running
+  const [failure, setFailure] = useState('')
+
+  const entries = entriesOf(connectors.agents ?? [], connectors.mcp?.servers ?? [])
+  const found = foundAgents(connectors.agents ?? [])
+  const managed = open?.kind === 'manage' ? entries.find((entry) => entry.key === open.key) : undefined
+  const openAdd = (category: ConnectorCategory | 'all' = 'all') => setOpen({ kind: 'add', category })
+
+  const fix = async (entry: ConnectorEntry) => {
+    if (entry.kind !== 'mcp') return
+    if (fixing === entry.key) return connectors.cancelLogin()
+    setFixing(entry.key)
+    setFailure('')
+    try {
+      await (entry.server.kind === 'needsLogin'
+        ? connectors.logInToServer(entry.id)
+        : connectors.reconnectServer(entry.id))
+    } catch (error) {
+      setFailure(ipcErrorMessage(error))
+    }
+    setFixing(null)
+  }
+
+  const foundLine = found.length > 0 && (
+    <p className="mt-3 px-1 text-sm text-muted">
+      {words.found(words.names(found.slice(0, 2).map((agent) => agent.name)), found.length)}{' '}
+      <button type="button" onClick={() => openAdd('code')} className="rounded-sm text-ink underline">
+        {words.foundLook}
+      </button>
+    </p>
+  )
+  const problem = connectors.failure ?? (connectors.mcp?.problem ? words.brokenFile(connectors.mcp.problem) : failure)
+
+  return (
+    <SettingsPage title={words.title} intro={words.intro}>
+      {problem && (
+        <p role="alert" className="mt-5 px-1 text-sm text-danger">
+          {problem}
+        </p>
+      )}
+      {connectors.agents !== null && connectors.mcp !== null && entries.length === 0 ? (
+        <Empty onAdd={() => openAdd()}>{foundLine}</Empty>
+      ) : (
+        <section className="mt-7">
+          <div className="mb-2.5 flex min-h-8 items-center justify-between gap-4 pl-1">
+            <KindFilter entries={entries} tab={tab} onChange={setTab} />
+            <PrimaryButton onClick={() => openAdd()}>
+              <span className="flex items-center gap-1.5">
+                <Icon name="plus" size={14} />
+                {words.add}
+              </span>
+            </PrimaryButton>
+          </div>
+          {entries.length > 0 && (
+            <div className="divide-y divide-line rounded-xl border border-line bg-surface">
+              {entries
+                .filter((entry) => tab === 'all' || entry.kind === tab)
+                .map((entry) => (
+                  <ConnectorRow
+                    key={entry.key}
+                    entry={entry}
+                    isFixing={fixing === entry.key}
+                    onOpen={() => setOpen({ kind: 'manage', key: entry.key })}
+                    onFix={() => fix(entry)}
+                  />
+                ))}
+            </div>
+          )}
+          {connectors.mcp === null && <p className="mt-3 px-1 text-sm text-muted">{words.connecting}</p>}
+          {tab !== 'mcp' && foundLine}
+        </section>
+      )}
+      <AnimatePresence>
+        {open?.kind === 'add' && (
+          <AddConnectorDialog
+            connectors={connectors}
+            category={open.category}
+            onManage={(key) => setOpen({ kind: 'manage', key })}
+            onClose={() => setOpen(null)}
+          />
+        )}
+        {managed && <ManageConnectorDialog connectors={connectors} entry={managed} onClose={() => setOpen(null)} />}
+      </AnimatePresence>
+    </SettingsPage>
+  )
+}
+
+function KindFilter({
+  entries,
+  tab,
+  onChange,
+}: {
+  entries: ConnectorEntry[]
+  tab: ConnectorKind | 'all'
+  onChange: (tab: ConnectorKind | 'all') => void
+}) {
+  const words = strings().connectors
+  const countOf = (kind: ConnectorKind) => entries.filter((entry) => entry.kind === kind).length
+  const kinds = (['cli', 'mcp'] as const).filter((kind) => countOf(kind) > 0)
+  if (kinds.length < 2) return <h3 className="text-sm text-muted">{words.page.added(entries.length)}</h3>
+  return (
+    <Segmented
+      label={words.page.kinds}
+      value={tab}
+      onChange={onChange}
+      options={[
+        { id: 'all', label: `${words.page.all} ${entries.length}` },
+        ...kinds.map((kind) => ({ id: kind, label: `${words.kinds[kind]} ${countOf(kind)}` })),
+      ]}
+    />
+  )
+}
+
+function ConnectorRow({
+  entry,
+  isFixing,
+  onOpen,
+  onFix,
+}: {
+  entry: ConnectorEntry
+  isFixing: boolean
+  onOpen: () => void
+  onFix: () => void
+}) {
+  const words = strings().connectors.page
+  const status = statusOf(entry)
+  const fixLabel =
+    isFixing && status === 'needsLogin'
+      ? strings().connectors.detail.cancel
+      : status === 'needsLogin'
+        ? words.login
+        : words.reconnect
+  return (
+    <div className="flex items-center gap-2 p-1.5 pr-4">
+      <button
+        type="button"
+        aria-label={words.open(entry.name)}
+        onClick={onOpen}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-2.5 py-1.5 text-left"
+      >
+        <ConnectorLogo id={entry.id} name={entry.name} size={36} status={status} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2 text-md">
+            <span className="truncate">{entry.name}</span>
+            <KindTag kind={entry.kind} />
+          </span>
+          <span
+            data-problem={status !== 'ready' || undefined}
+            className="mt-0.5 block truncate text-xs text-muted data-problem:text-danger"
+          >
+            {hintOf(entry)}
+          </span>
+        </span>
+        {status === 'ready' && (
+          <span className="text-muted">
+            <Icon name="chevron" size={16} />
+          </span>
+        )}
+      </button>
+      {status !== 'ready' && (
+        <Button disabled={isFixing && status !== 'needsLogin'} onClick={onFix}>
+          {fixLabel}
+        </Button>
+      )}
+    </div>
+  )
+}
+
+function hintOf(entry: ConnectorEntry): string {
+  const words = strings().connectors.page
+  if (entry.kind === 'cli') return words.cliHint(entry.agent.version || entry.agent.path)
+  const { server } = entry
+  switch (server.kind) {
+    case 'ready':
+      return words.toolsHint(server.tools.length, server.bots.length > 0 ? words.names(server.bots) : words.noBot)
+    case 'needsLogin':
+      return words.needsLogin
+    case 'failed':
+      return server.message
+    default:
+      return server satisfies never
+  }
+}
+
+function Empty({ onAdd, children }: { onAdd: () => void; children: ReactNode }) {
+  const words = strings().connectors.page
+  return (
+    <>
+      <div className="mt-7 flex flex-col items-center rounded-xl border border-line bg-surface px-8 py-10 text-center">
+        <div className="flex gap-2">
+          {SHOWCASE.map((id) => (
+            <ConnectorLogo key={id} id={id} name={id} size={40} />
+          ))}
+        </div>
+        <h3 className="mt-5 text-lg font-semibold">{words.emptyTitle}</h3>
+        <p className="mt-1.5 max-w-[400px] text-sm text-balance text-muted">{words.emptyText}</p>
+        <div className="mt-5">
+          <PrimaryButton onClick={onAdd}>
+            <span className="flex items-center gap-1.5">
+              <Icon name="plus" size={14} />
+              {words.add}
+            </span>
+          </PrimaryButton>
+        </div>
+      </div>
+      {children}
+    </>
+  )
+}

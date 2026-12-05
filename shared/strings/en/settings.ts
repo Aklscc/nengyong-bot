@@ -56,7 +56,7 @@ export const settings: Strings['settings'] = {
     pages: {
       general: 'General',
       model: 'Model services',
-      tools: 'Tools',
+      connectors: 'Connectors',
       devices: 'Devices',
       data: 'Data',
       dismissed: 'Bot recycle bin',
@@ -68,14 +68,6 @@ export const settings: Strings['settings'] = {
     updates: 'Updates',
     hasUpdate: 'Update available',
     close: 'Close',
-  },
-  mcpGuide: {
-    title: 'How to connect MCP',
-    intro:
-      "Connect apps and browsers on this computer that support MCP, or remote MCP servers, and the bots' background tasks can work with them. The format is the same as Claude Desktop's mcpServers, so you can paste a config from elsewhere; add as many servers as you like, one entry each.",
-    browserExample: 'Connect a browser',
-    remoteExample: 'Connect a remote server',
-    gotIt: 'Got it',
   },
   nengyongKey: {
     intro: 'No sign-up. One key for the major models.',
@@ -124,29 +116,6 @@ export const settings: Strings['settings'] = {
     otherImprovements: 'Other improvements',
     enlarge: (alt) => `Enlarge: ${alt}`,
     shrink: 'Shrink',
-  },
-  tools: {
-    title: 'Tools',
-    intro: "Tools on this computer that the bots' background tasks can use: coding agents and MCP servers.",
-    codingAgents: 'Coding agents',
-    codingAgentsLoading: 'Looking for coding agents on this computer…',
-    codingAgentReady: 'Ready',
-    codingAgentsMissing: (names) =>
-      `Supported but not installed: ${names.join(', ')}. Install one, sign in, then open this page again.`,
-    mcp: 'MCP',
-    connecting: 'Connecting to MCP servers…',
-    invalidJson: 'The MCP config is not valid JSON',
-    mcpConfig: 'MCP config',
-    format: 'Format',
-    mcpGuide: 'MCP guide',
-    mcpStatus: 'MCP status',
-    connectingShort: 'Connecting…',
-    saved: 'Saved',
-    saveAndConnect: 'Save and connect',
-    toolCount: (count) => plural(count, 'tool'),
-    noDescription: 'No description',
-    connected: 'Connected',
-    connectFailed: 'Failed to connect',
   },
   limits: {
     title: 'Limits',

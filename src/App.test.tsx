@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAIN_BOT, secretary } from '../shared/bot'
-import { EMPTY_MCP_CONFIG, type HarnessEvent, type NengyongBotBridge, type TaskView } from '../shared/bridge'
+import { type HarnessEvent, type McpConfigView, type NengyongBotBridge, type TaskView } from '../shared/bridge'
 import { BYTES_PER_MB, DEFAULT_LIMITS, type Limits, MESSAGE_MAX_CHARS } from '../shared/limits'
 import type { ModelServicesView } from '../shared/modelServices'
 import type { UsageView } from '../shared/usage'
@@ -126,6 +126,7 @@ describe('App on the demo bridge', () => {
 })
 
 const EMPTY_USAGE: UsageView = { today: 20_000, hour: 12, since: null, records: [], prices: [], botNames: {} }
+const EMPTY_MCP: McpConfigView = { problem: null, servers: [] }
 
 const listeners = new Set<(e: HarnessEvent) => void>()
 const emit = (e: HarnessEvent) => act(() => listeners.forEach((listener) => listener(e)))
@@ -217,8 +218,13 @@ function fakeBridge(hasModel = true): NengyongBotBridge {
     setChatModel: vi.fn(async () => CONNECTED),
     setSearchAccount: vi.fn(async () => CONNECTED),
     getCodingAgents: vi.fn(async () => []),
-    getMcpConfig: vi.fn(async () => ({ text: EMPTY_MCP_CONFIG, servers: [] })),
-    setMcpConfig: vi.fn(async (text: string) => ({ text, servers: [] })),
+    setCodingAgentAdded: vi.fn(async () => []),
+    getMcpConfig: vi.fn(async () => EMPTY_MCP),
+    addMcpServers: vi.fn(async () => EMPTY_MCP),
+    removeMcpServer: vi.fn(async () => EMPTY_MCP),
+    reconnectMcpServer: vi.fn(async () => EMPTY_MCP),
+    loginMcpServer: vi.fn(async () => EMPTY_MCP),
+    cancelMcpLogin: vi.fn(async () => {}),
     getLimits: vi.fn(async () => DEFAULT_LIMITS),
     setLimits: vi.fn(async (limits: Limits) => limits),
     usage: vi.fn(async () => EMPTY_USAGE),

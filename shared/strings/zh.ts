@@ -3,6 +3,7 @@ import { backup } from './zh/backup'
 import { bot } from './zh/bot'
 import { chat } from './zh/chat'
 import { common } from './zh/common'
+import { connectors } from './zh/connectors'
 import { debug } from './zh/debug'
 import { demo } from './zh/demo'
 import { demoApps } from './zh/demoApps'
@@ -31,6 +32,7 @@ export const zh = {
   bot,
   chat,
   common,
+  connectors,
   debug,
   demo,
   demoApps,

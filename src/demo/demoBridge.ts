@@ -1,6 +1,5 @@
 import { MAIN_BOT_ID, secretary } from '../../shared/bot'
 import {
-  EMPTY_MCP_CONFIG,
   type Entry,
   type HarnessEvent,
   type PanelData,
@@ -30,6 +29,7 @@ import {
   demoDutyPlan,
 } from './demoData'
 import { demoBackup } from './demoBackup'
+import { demoConnectors } from './demoConnectors'
 import { demoContext, demoTraces } from './demoDebug'
 import { DEMO_MINI_APP_FILES } from './demoMiniApps'
 import { DEMO_PROCESSES } from './demoProcesses'
@@ -399,9 +399,7 @@ export function createDemoBridge(): NengyongBotBridge {
     removeAccount: webOnly,
     setChatModel: webOnly,
     setSearchAccount: webOnly,
-    getCodingAgents: async () => [],
-    getMcpConfig: async () => ({ text: EMPTY_MCP_CONFIG, servers: [] }),
-    setMcpConfig: webOnly,
+    ...demoConnectors(),
     getLimits: async () => DEFAULT_LIMITS,
     setLimits: async (limits) => limits, // kept by the settings page only: the demo replies are scripted
     usage: async () => demoUsage(filledPrices),

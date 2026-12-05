@@ -67,6 +67,19 @@ export const harness: Strings['harness'] = {
     notJson: (reason) => `The MCP config is not valid JSON: ${reason}`,
     commandNotFound:
       'Command not found: check it is installed (npx needs Node.js), or write the command as a full path',
+    unknownServer: (name) => `There is no MCP server named "${name}"`,
+    brokenFile: (problem) => `The MCP config file cannot be read. Fix it first: ${problem}`,
+    noServers: 'The config has no mcpServers; maybe only part of it was pasted',
+    notRemote: 'Only remote MCP servers need a login',
+    loginFailed: (reason) => `The login did not go through: ${reason}`,
+    loginLost: 'What this login needed was lost; log in again',
+    loginDone: 'Logged in. Go back to Nengyong Bot; you can close this page.',
+    loginFailedPage: 'The login did not go through. Go back to Nengyong Bot and try again.',
+    loginRefused: (reason) => `The server did not let you log in${reason ? `: ${reason}` : ''}`,
+    loginTimedOut: 'The login was not finished within 5 minutes',
+    loginCancelled: 'The login was cancelled',
+    badLoginPage: 'The login page the server gave is not a web address',
+    noKeychain: 'The system keychain is unavailable, so the login cannot be kept',
   },
   store: {
     mainBotDuty:

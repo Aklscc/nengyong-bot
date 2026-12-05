@@ -4,6 +4,7 @@ import { backup } from './en/backup'
 import { bot } from './en/bot'
 import { chat } from './en/chat'
 import { common } from './en/common'
+import { connectors } from './en/connectors'
 import { debug } from './en/debug'
 import { demo } from './en/demo'
 import { demoApps } from './en/demoApps'
@@ -32,6 +33,7 @@ export const en: Strings = {
   bot,
   chat,
   common,
+  connectors,
   debug,
   demo,
   demoApps,

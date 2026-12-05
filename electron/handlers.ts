@@ -6,7 +6,8 @@ import { welcome } from '../harness/duty'
 import { libraryFile, libraryItems } from '../harness/library'
 import { createLimits } from '../harness/limits'
 import { createCodingAgents } from '../harness/codingAgents'
-import { createMcp } from '../harness/mcp'
+import { createMcp, serversOf } from '../harness/mcp'
+import { createMcpAuth } from '../harness/mcpAuth'
 import { deleteMiniApp, miniAppHtml, restoreMiniApp, saveMiniAppData } from '../harness/miniApps'
 import { createModelCatalog } from '../harness/modelCatalog'
 import { needsOnboarding, onboard } from '../harness/onboarding'
@@ -20,6 +21,7 @@ import { createWorkspace } from '../harness/workspace'
 import { BotId, MAIN_BOT_ID } from '../shared/bot'
 import {
   type HarnessEvent,
+  type McpConfigView,
   OnboardingChoices,
   type PanelData,
   type NengyongBotBridge,
@@ -36,6 +38,7 @@ import { type ModelPrice, ModelName, Price } from '../shared/usage'
 import { LIBRARY_DIR, SKILLS_DIR } from './dataDir'
 import { saveLanguage } from './language'
 import { MiniAppId, Version } from './libraryResponses'
+import { createMcpLoginStore } from './mcpLogins'
 import { createModelServices } from './modelServices'
 import { createNotifier } from './notifications'
 import { pickSkill } from './pickSkill'
@@ -68,8 +71,22 @@ const SkillFilePath = z.string().min(1).max(1000)
 export function createHandlers({ home, dataDir, store, emit, window, onLanguageChange }: Context) {
   const modelServices = createModelServices(home)
   const limits = createLimits(home)
-  const mcp = createMcp(home, limits.get)
-  const codingAgents = createCodingAgents()
+  const mcpAuth = createMcpAuth({ store: createMcpLoginStore(home), openUrl: (url) => void shell.openExternal(url) })
+  const mcp = createMcp(home, limits.get, mcpAuth)
+  // a roster means the app was used before connectors: the coding agents it found then stay in use
+  const codingAgents = createCodingAgents({ home, isExistingUser: store.get().roster.length > 0 })
+  const withBots = async (view: ReturnType<typeof mcp.view>): Promise<McpConfigView> => {
+    const { problem, servers } = await view
+    const { roster, bots } = store.get()
+    const brains = roster.flatMap((id) => bots[id] ?? [])
+    return {
+      problem,
+      servers: servers.map((server) => ({
+        ...server,
+        bots: brains.filter((bot) => serversOf(bot, mcp.configured()).includes(server.name)).map((bot) => bot.name),
+      })),
+    }
+  }
   const workspace = createWorkspace(path.join(dataDir, LIBRARY_DIR))
   const catalog = createModelCatalog()
   const prices = createPrices(home)
@@ -225,8 +242,13 @@ export function createHandlers({ home, dataDir, store, emit, window, onLanguageC
     setChatModel: (choice) => withModelsShown(modelServices.setChatModel(choice)),
     setSearchAccount: (accountId) => modelServices.setSearchAccount(accountId),
     getCodingAgents: () => codingAgents.view(),
-    getMcpConfig: () => mcp.view(),
-    setMcpConfig: (text) => mcp.save(text),
+    setCodingAgentAdded: (id, isAdded) => codingAgents.setAdded(id, isAdded),
+    getMcpConfig: () => withBots(mcp.view()),
+    addMcpServers: (config) => withBots(mcp.add(config)),
+    removeMcpServer: (name) => withBots(mcp.remove(name)),
+    reconnectMcpServer: (name) => withBots(mcp.reconnect(name)),
+    loginMcpServer: (name) => withBots(mcp.login(name)),
+    cancelMcpLogin: () => mcp.cancelLogin(),
     getLimits: () => limits.get(),
     setLimits: (input) => {
       const saved = limits.save(input)

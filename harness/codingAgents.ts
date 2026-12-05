@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import { z } from 'zod'
 import type { CodingAgentView } from '../shared/bridge'
 import type { CodingAgentCli } from './codingAgentCli'
 import { CODING_AGENT_CLIS } from './codingAgentClis'
@@ -17,6 +18,9 @@ import {
 } from './runCodingAgent'
 
 const VERSION_TIMEOUT_MS = 10_000
+const ADDED_FILE = 'coding-agents.json'
+const Added = z.object({ added: z.array(z.string()) })
+const AgentId = z.enum(CODING_AGENT_CLIS.map(({ id }) => id))
 
 /** A coding agent CLI found on this computer, as prompts name it and run_coding_agent takes it. */
 export interface CodingAgentName {
@@ -30,8 +34,18 @@ interface Found {
   path: string
 }
 
-/** The coding agent CLIs on this computer (Claude Code, Codex…): looked for at start and whenever the 工具 page opens. */
-export function createCodingAgents() {
+interface Options {
+  home: string // where the ones the user added are kept
+  isExistingUser: boolean // had the app before connectors: every agent found stays added, as it was used before
+}
+
+/**
+ * The coding agent CLIs on this computer (Claude Code, Codex…), looked for at start and whenever the 连接器 page opens;
+ * tasks get only the ones the user added there.
+ */
+export function createCodingAgents({ home, isExistingUser }: Options) {
+  const addedFile = path.join(home, ADDED_FILE)
+  let added = loadAdded(addedFile, isExistingUser)
   let installed: Found[] = []
   const sessionsInUse = new Set<string>() // the sessions a run is on now, across all tasks
   let search = track(findAll())
@@ -61,17 +75,20 @@ export function createCodingAgents() {
           name: cli.name,
           version: await versionOf(match.path, env),
           path: match.path,
+          isAdded: added.includes(cli.id),
         }
       }),
     )
   }
 
+  const isAdded = ({ cli }: Found) => added.includes(cli.id)
+
   async function run(input: CodingAgentRun): Promise<CodingAgentOutcome> {
-    const list = await search
+    const list = (await search).filter(isAdded)
     const match = list.find((item) => item.cli.id === input.agentId)
     if (!match)
       throw new Error(
-        `这台电脑上没有装 ${input.agentId}，能用的是：${list.map(({ cli }) => cli.id).join('、') || '没有'}`,
+        `这台电脑上没有装 ${input.agentId}，或者用户没把它加进连接器，能用的是：${list.map(({ cli }) => cli.id).join('、') || '没有'}`,
       )
     if (input.sessionId && sessionsInUse.has(input.sessionId))
       throw new Error(
@@ -99,17 +116,44 @@ export function createCodingAgents() {
   return {
     view,
     run,
-    /** What was found when last looked, for the chat prompt, which cannot wait. */
-    installed: (): CodingAgentName[] => installed.map(({ cli }) => nameOf(cli)),
-    /** What the search going on finds, for a task, which waits for it. */
-    found: async (): Promise<CodingAgentName[]> => (await search).map(({ cli }) => nameOf(cli)),
+    /** Adds a coding agent to the ones tasks get, or takes it out. */
+    setAdded(id: unknown, isAdding: unknown): Promise<CodingAgentView[]> {
+      const agent = AgentId.parse(id)
+      const rest = added.filter((other) => other !== agent)
+      added = z.boolean().parse(isAdding) ? [...rest, agent] : rest
+      writeAdded(addedFile, added)
+      return view()
+    },
+    /** The added ones found when last looked, for the chat prompt, which cannot wait. */
+    installed: (): CodingAgentName[] => installed.filter(isAdded).map(({ cli }) => nameOf(cli)),
+    /** The added ones the search going on finds, for a task, which waits for it. */
+    found: async (): Promise<CodingAgentName[]> => (await search).filter(isAdded).map(({ cli }) => nameOf(cli)),
   }
 }
 
-/** What tasks and prompts use; the 工具 page reads `view` off the whole. */
+/** What tasks and prompts use; the 连接器 page reads `view` off the whole. */
 export type CodingAgents = Pick<ReturnType<typeof createCodingAgents>, 'installed' | 'found' | 'run'>
 
 const nameOf = ({ id, name, canSetEffort }: CodingAgentCli): CodingAgentName => ({ id, name, canSetEffort })
+
+// written on first start, so a user who had the app before keeps every agent once the roster stops being empty
+function loadAdded(file: string, isExistingUser: boolean): string[] {
+  const fallback = isExistingUser ? CODING_AGENT_CLIS.map(({ id }) => id) : []
+  if (!fs.existsSync(file)) {
+    writeAdded(file, fallback)
+    return fallback
+  }
+  try {
+    return Added.parse(JSON.parse(fs.readFileSync(file, 'utf8'))).added
+  } catch (error) {
+    console.error(`${file} unreadable, starting with the default coding agents:`, error)
+    return fallback
+  }
+}
+
+function writeAdded(file: string, added: string[]) {
+  fs.writeFileSync(file, `${JSON.stringify({ added }, null, 2)}\n`)
+}
 
 async function findAll(): Promise<Found[]> {
   const searchPath = (await codingAgentEnv()).PATH ?? ''

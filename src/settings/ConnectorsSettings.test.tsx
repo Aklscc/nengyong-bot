@@ -1,0 +1,148 @@
+import { act, cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, expect, it, vi } from 'vitest'
+import type { CodingAgentView, McpConfigView, McpServerView } from '../../shared/bridge'
+import { ConnectorsSettings } from './ConnectorsSettings'
+
+afterEach(cleanup)
+
+const CLAUDE: CodingAgentView = {
+  kind: 'installed',
+  id: 'claude',
+  name: 'Claude Code',
+  version: '2.1.336',
+  path: '/usr/local/bin/claude',
+  isAdded: false,
+}
+const PLAYWRIGHT: McpServerView = {
+  kind: 'ready',
+  name: 'playwright',
+  tools: [{ name: 'browser_click', description: '点击页面上的元素' }, { name: 'browser_close' }],
+  config: '{"command":"npx"}',
+  bots: ['小助手'],
+}
+
+/** A main process kept in memory: `connect` decides how each added server turns out. */
+function fakeBridge(
+  start: { agents?: CodingAgentView[]; servers?: McpServerView[] },
+  connect: (name: string) => McpServerView = (name) => ({ ...PLAYWRIGHT, name }),
+) {
+  let agents = start.agents ?? []
+  let servers = start.servers ?? []
+  const view = async (): Promise<McpConfigView> => ({ problem: null, servers })
+  const replace = (server: McpServerView) => {
+    servers = [...servers.filter((other) => other.name !== server.name), server]
+  }
+  return {
+    getCodingAgents: vi.fn(async () => agents),
+    setCodingAgentAdded: vi.fn(async (id: string, isAdded: boolean) => {
+      agents = agents.map((agent) => (agent.id === id && agent.kind === 'installed' ? { ...agent, isAdded } : agent))
+      return agents
+    }),
+    getMcpConfig: vi.fn(view),
+    addMcpServers: vi.fn(async (config: string) => {
+      for (const name of Object.keys(JSON.parse(config).mcpServers)) replace(connect(name))
+      return view()
+    }),
+    removeMcpServer: vi.fn(async (name: string) => {
+      servers = servers.filter((server) => server.name !== name)
+      return view()
+    }),
+    reconnectMcpServer: vi.fn(view),
+    loginMcpServer: vi.fn(async (name: string) => {
+      replace({ ...PLAYWRIGHT, name })
+      return view()
+    }),
+    cancelMcpLogin: vi.fn(async () => {}),
+  }
+}
+
+const renderPage = async (bridge: ReturnType<typeof fakeBridge>) => {
+  await act(async () => {
+    render(<ConnectorsSettings bridge={bridge} />)
+  })
+}
+
+const openDirectory = async () => {
+  await userEvent.click(screen.getAllByRole('button', { name: '添加连接器' })[0] ?? document.body)
+  return screen.findByRole('dialog', { name: '添加连接器' })
+}
+
+it('starts empty for a new user, and points at the coding agents already on this computer', async () => {
+  await renderPage(fakeBridge({ agents: [CLAUDE] }))
+  expect(screen.getByText('还没有连接器')).toBeInTheDocument()
+  expect(screen.getByText(/这台电脑上还装了 Claude Code。/)).toBeInTheDocument()
+})
+
+it('adds a coding agent found on this computer from the directory', async () => {
+  const bridge = fakeBridge({ agents: [CLAUDE] })
+  await renderPage(bridge)
+  const dialog = await openDirectory()
+  await userEvent.click(within(dialog).getByRole('button', { name: /Claude Code/ }))
+  expect(await within(dialog).findByText('/usr/local/bin/claude')).toBeInTheDocument()
+  await userEvent.click(within(dialog).getByRole('button', { name: '添加' }))
+  expect(bridge.setCodingAgentAdded).toHaveBeenCalledWith('claude', true)
+  expect(await within(dialog).findByText('Claude Code 连上了')).toBeInTheDocument()
+  await userEvent.click(within(dialog).getByRole('button', { name: '完成' }))
+  expect(await screen.findByRole('button', { name: '管理 Claude Code' })).toBeInTheDocument()
+})
+
+it('logs in to a connector that asks for it right after adding it', async () => {
+  const bridge = fakeBridge({}, (name) => ({ kind: 'needsLogin', name, config: '{}', bots: [] }))
+  const logIn = bridge.loginMcpServer.getMockImplementation()
+  const browser = Promise.withResolvers<void>()
+  bridge.loginMcpServer.mockImplementation(async (name) => {
+    await browser.promise
+    return (await logIn?.(name)) ?? { problem: null, servers: [] }
+  })
+  await renderPage(bridge)
+  const dialog = await openDirectory()
+  await userEvent.click(within(dialog).getByRole('button', { name: /Notion/ }))
+  await userEvent.click(await within(dialog).findByRole('button', { name: '去浏览器登录' }))
+  expect(bridge.addMcpServers).toHaveBeenCalledWith('{"mcpServers":{"notion":{"url":"https://mcp.notion.com/mcp"}}}')
+  expect(await within(dialog).findByText(/在浏览器里登录 Notion/)).toBeInTheDocument()
+  expect(within(dialog).queryByText('已经加上了')).not.toBeInTheDocument()
+  expect(within(dialog).getByRole('button', { name: '取消' })).toBeInTheDocument()
+  await act(async () => browser.resolve())
+  expect(bridge.loginMcpServer).toHaveBeenCalledWith('notion')
+  expect(await within(dialog).findByText(/找到 2 个工具。小助手现在就能用/)).toBeInTheDocument()
+})
+
+it('takes out a connector that does not connect, and says why', async () => {
+  const bridge = fakeBridge({}, (name) => ({ kind: 'failed', name, message: '找不到 npx', config: '{}', bots: [] }))
+  await renderPage(bridge)
+  const dialog = await openDirectory()
+  await userEvent.click(within(dialog).getByRole('button', { name: /Playwright/ }))
+  await userEvent.click(await within(dialog).findByRole('button', { name: '添加' }))
+  expect(await within(dialog).findByText('Playwright 连不上：找不到 npx')).toBeInTheDocument()
+  expect(bridge.removeMcpServer).toHaveBeenCalledWith('playwright')
+})
+
+it('narrows the directory to what the search finds', async () => {
+  await renderPage(fakeBridge({}))
+  const dialog = await openDirectory()
+  await userEvent.type(within(dialog).getByRole('searchbox'), 'figma')
+  expect(within(dialog).getByRole('button', { name: /Figma/ })).toBeInTheDocument()
+  expect(within(dialog).queryByRole('button', { name: /Notion/ })).not.toBeInTheDocument()
+})
+
+it('filters the added connectors by type once there are both', async () => {
+  await renderPage(fakeBridge({ agents: [{ ...CLAUDE, isAdded: true }], servers: [PLAYWRIGHT] }))
+  await userEvent.click(screen.getByRole('button', { name: 'MCP 1' }))
+  expect(screen.getByRole('button', { name: '管理 Playwright' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '管理 Claude Code' })).not.toBeInTheDocument()
+})
+
+it('removes a connector after asking', async () => {
+  const bridge = fakeBridge({ servers: [PLAYWRIGHT] })
+  await renderPage(bridge)
+  await userEvent.click(screen.getByRole('button', { name: '管理 Playwright' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Playwright' })
+  expect(within(dialog).getByText('小助手')).toBeInTheDocument()
+  await userEvent.click(within(dialog).getByRole('button', { name: '移除' }))
+  await userEvent.click(
+    within(await screen.findByRole('dialog', { name: '移除「Playwright」？' })).getByRole('button', { name: '移除' }),
+  )
+  expect(bridge.removeMcpServer).toHaveBeenCalledWith('playwright')
+  expect(await screen.findByText('还没有连接器')).toBeInTheDocument()
+})

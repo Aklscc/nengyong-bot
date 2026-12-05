@@ -98,8 +98,14 @@ export interface NengyongBotBridge {
   setChatModel: (choice: ModelChoice) => Promise<ModelServicesView>
   setSearchAccount: (accountId: string | null) => Promise<ModelServicesView> // null turns web search off
   getCodingAgents: () => Promise<CodingAgentView[]> // looks on this computer again on every call
+  setCodingAgentAdded: (id: string, isAdded: boolean) => Promise<CodingAgentView[]> // only added ones are offered to tasks
   getMcpConfig: () => Promise<McpConfigView> // waits until every server has connected or failed
-  setMcpConfig: (text: string) => Promise<McpConfigView> // reconnects every server; throws a readable reason when the text is not a valid config
+  // config: servers in Claude Desktop's mcpServers format, added or replacing those of the same name; throws a readable reason when it is not valid
+  addMcpServers: (config: string) => Promise<McpConfigView>
+  removeMcpServer: (name: string) => Promise<McpConfigView>
+  reconnectMcpServer: (name: string) => Promise<McpConfigView>
+  loginMcpServer: (name: string) => Promise<McpConfigView> // opens its login page in the browser and waits for the user to come back
+  cancelMcpLogin: () => Promise<void>
   getLimits: () => Promise<Limits>
   setLimits: (limits: Limits) => Promise<Limits> // applies from the next turn or task; waiting tasks start if more may run
   usage: () => Promise<UsageView> // the 用量 page: model calls of the last USAGE_DAYS days, priced as they are read
@@ -292,24 +298,26 @@ export interface PanelData {
   models: BotModels
 }
 
-/** A coding agent CLI the app can hand work to (Claude Code, Codex…), and whether this computer has it. */
+/** A coding agent CLI the app can hand work to (Claude Code, Codex…), whether this computer has it, and whether the user added it. */
 export type CodingAgentView =
-  | { kind: 'installed'; id: string; name: string; version: string; path: string }
+  | { kind: 'installed'; id: string; name: string; version: string; path: string; isAdded: boolean }
   | { kind: 'missing'; id: string; name: string }
 
-/** The local MCP servers as the user wrote them (Claude Desktop's mcpServers format), and how connecting to each went. */
+/** The MCP servers of the config and how connecting to each went; why the config file could not be read, if it could not. */
 export interface McpConfigView {
-  text: string
+  problem: string | null
   servers: McpServerView[]
 }
-export type McpServerView =
+/** One server: how it is doing, its entry as the user wrote it, and the names of the bots whose tasks may use it. */
+export type McpServerView = McpServerStatus & { config: string; bots: string[] }
+export type McpServerStatus =
   | { kind: 'ready'; name: string; tools: McpToolView[] }
   | { kind: 'failed'; name: string; message: string }
+  | { kind: 'needsLogin'; name: string }
 export interface McpToolView {
   name: string
   description?: string
 }
-export const EMPTY_MCP_CONFIG = '{\n  "mcpServers": {}\n}\n'
 
 export const ADDRESS_MAX = 20
 const MAX_HIRES = 5
