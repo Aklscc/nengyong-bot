@@ -49,8 +49,8 @@ it('asks for a name and a command', () => {
 
 it('passes a pasted config on as is, naming the servers in it', () => {
   const config = '{"mcpServers":{"a":{"command":"x"},"b":{"url":"https://b.example"}}}'
-  expect(customServerConfig('paste', { ...EMPTY, config })).toEqual({ kind: 'config', config, names: ['a', 'b'] })
-  expect(customServerConfig('paste', { ...EMPTY, config: '{oops' })).toEqual({
+  expect(customServerConfig('json', { ...EMPTY, config })).toEqual({ kind: 'config', config, names: ['a', 'b'] })
+  expect(customServerConfig('json', { ...EMPTY, config: '{oops' })).toEqual({
     kind: 'config',
     config: '{oops',
     names: [],

@@ -1,6 +1,5 @@
 import { CONNECTOR_CATEGORIES, CONNECTORS, type Connector, type ConnectorCategory } from '../../shared/connectors'
 import { strings } from '../../shared/strings'
-import { Button } from '../ui/Button'
 import { Icon } from '../ui/Icon'
 import { TextInput } from '../ui/TextInput'
 import { ConnectorLogo } from './ConnectorLogo'
@@ -20,12 +19,11 @@ interface Props {
   filter: DirectoryFilter
   onFilter: (filter: DirectoryFilter) => void
   onPick: (connector: Connector) => void
-  onCustom: () => void
   onClose: () => void
 }
 
 /** The first page of adding a connector: every connector the app knows, by what it is for, searchable. */
-export function ConnectorDirectory({ connectors, filter, onFilter, onPick, onCustom, onClose }: Props) {
+export function ConnectorDirectory({ connectors, filter, onFilter, onPick, onClose }: Props) {
   const words = strings().connectors
   const query = filter.query.trim().toLowerCase()
   const shown = CONNECTORS.filter(
@@ -44,15 +42,7 @@ export function ConnectorDirectory({ connectors, filter, onFilter, onPick, onCus
   return (
     <div className="flex h-[min(640px,80vh)] flex-col">
       <SheetHeader titleId="connector-dialog-title" title={words.directory.title} onClose={onClose} />
-      <div className="flex items-center justify-between gap-4 px-5">
-        <p className="text-sm text-muted">{words.directory.intro}</p>
-        <Button onClick={onCustom}>
-          <span className="flex items-center gap-1">
-            <Icon name="plus" size={13} />
-            {words.directory.custom}
-          </span>
-        </Button>
-      </div>
+      <p className="px-5 text-sm text-muted">{words.directory.intro}</p>
       <label className="relative mx-5 mt-3.5 block">
         <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted">
           <Icon name="search" size={16} />

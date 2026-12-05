@@ -12,17 +12,17 @@ import type { Connectors } from './useConnectors'
 
 interface Props {
   connectors: Connectors
-  onBack: () => void
   onDone: (keys: string[]) => void
   onClose: () => void
 }
 
+const EXAMPLE = '{\n  "mcpServers": {\n    "my-crm": { "url": "https://example.com/mcp" }\n  }\n}'
 const EMPTY: CustomFields = { name: '', url: '', header: '', command: '', env: '', config: '' }
 
 /** Adding an MCP server the directory does not have: by its URL, the command that starts it, or a pasted config. */
-export function CustomConnector({ connectors, onBack, onDone, onClose }: Props) {
+export function CustomConnector({ connectors, onDone, onClose }: Props) {
   const words = strings().connectors.custom
-  const [mode, setMode] = useState<CustomMode>('remote')
+  const [mode, setMode] = useState<CustomMode>('json')
   const [fields, setFields] = useState(EMPTY)
   const [busy, setBusy] = useState<{ text: string; isLoggingIn: boolean } | null>(null)
   const [error, setError] = useState('')
@@ -52,7 +52,7 @@ export function CustomConnector({ connectors, onBack, onDone, onClose }: Props) 
 
   return (
     <form onSubmit={submit} className="flex flex-col">
-      <SheetHeader titleId="connector-dialog-title" title={words.title} onBack={onBack} onClose={onClose} />
+      <SheetHeader titleId="connector-dialog-title" title={words.title} onClose={onClose} />
       <div className="flex flex-col gap-3.5 px-5 pt-2 pb-5">
         <Segmented
           label={words.modes}
@@ -62,12 +62,12 @@ export function CustomConnector({ connectors, onBack, onDone, onClose }: Props) 
             setError('')
           }}
           options={[
+            { id: 'json', label: words.json },
             { id: 'remote', label: words.remote },
             { id: 'local', label: words.local },
-            { id: 'paste', label: words.paste },
           ]}
         />
-        {mode !== 'paste' && (
+        {mode !== 'json' && (
           <FormField id="custom-name" label={words.name} placeholder="my-crm" autoFocus {...field('name')} />
         )}
         {mode === 'remote' && (
@@ -95,10 +95,17 @@ export function CustomConnector({ connectors, onBack, onDone, onClose }: Props) 
             <p className="text-xs leading-relaxed text-soft">{words.localTip}</p>
           </>
         )}
-        {mode === 'paste' && (
+        {mode === 'json' && (
           <>
-            <TextArea id="custom-config" label={words.config} rows={10} autoFocus {...field('config')} />
-            <p className="text-xs leading-relaxed text-soft">{words.pasteTip}</p>
+            <TextArea
+              id="custom-config"
+              label={words.config}
+              placeholder={EXAMPLE}
+              rows={10}
+              autoFocus
+              {...field('config')}
+            />
+            <p className="text-xs leading-relaxed text-soft">{words.jsonTip}</p>
           </>
         )}
       </div>

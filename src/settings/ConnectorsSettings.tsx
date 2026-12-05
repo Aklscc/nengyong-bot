@@ -6,7 +6,7 @@ import { ipcErrorMessage } from '../ipcErrorMessage'
 import { Button, PrimaryButton } from '../ui/Button'
 import { Icon } from '../ui/Icon'
 import { Segmented } from '../ui/Segmented'
-import { AddConnectorDialog } from './AddConnectorDialog'
+import { AddConnectorDialog, type Opening } from './AddConnectorDialog'
 import { ConnectorLogo } from './ConnectorLogo'
 import { type ConnectorEntry, entriesOf, foundAgents, statusOf } from './connectorEntries'
 import { KindTag } from './KindTag'
@@ -15,7 +15,7 @@ import { SettingsPage } from './SettingsSection'
 import { useConnectors } from './useConnectors'
 
 type Bridge = Parameters<typeof useConnectors>[0]
-type Open = { kind: 'add'; category: ConnectorCategory | 'all' } | { kind: 'manage'; key: string }
+type Open = { kind: 'add'; opening: Opening } | { kind: 'manage'; key: string }
 
 const SHOWCASE = ['figma', 'notion', 'claude', 'playwright', 'github']
 
@@ -31,7 +31,9 @@ export function ConnectorsSettings({ bridge }: { bridge: Bridge }) {
   const entries = entriesOf(connectors.agents ?? [], connectors.mcp?.servers ?? [])
   const found = foundAgents(connectors.agents ?? [])
   const managed = open?.kind === 'manage' ? entries.find((entry) => entry.key === open.key) : undefined
-  const openAdd = (category: ConnectorCategory | 'all' = 'all') => setOpen({ kind: 'add', category })
+  const openAdd = (category: ConnectorCategory | 'all' = 'all') =>
+    setOpen({ kind: 'add', opening: { kind: 'directory', category } })
+  const openCustom = () => setOpen({ kind: 'add', opening: { kind: 'custom' } })
 
   const fix = async (entry: ConnectorEntry) => {
     if (entry.kind !== 'mcp') return
@@ -66,17 +68,14 @@ export function ConnectorsSettings({ bridge }: { bridge: Bridge }) {
         </p>
       )}
       {connectors.agents !== null && connectors.mcp !== null && entries.length === 0 ? (
-        <Empty onAdd={() => openAdd()}>{foundLine}</Empty>
+        <Empty onAdd={() => openAdd()} onAddMcp={openCustom}>
+          {foundLine}
+        </Empty>
       ) : (
         <section className="mt-7">
           <div className="mb-2.5 flex min-h-8 items-center justify-between gap-4 pl-1">
             <KindFilter entries={entries} tab={tab} onChange={setTab} />
-            <PrimaryButton onClick={() => openAdd()}>
-              <span className="flex items-center gap-1.5">
-                <Icon name="plus" size={14} />
-                {words.add}
-              </span>
-            </PrimaryButton>
+            <AddButtons onAdd={() => openAdd()} onAddMcp={openCustom} />
           </div>
           {entries.length > 0 && (
             <div className="divide-y divide-line rounded-xl border border-line bg-surface">
@@ -101,7 +100,7 @@ export function ConnectorsSettings({ bridge }: { bridge: Bridge }) {
         {open?.kind === 'add' && (
           <AddConnectorDialog
             connectors={connectors}
-            category={open.category}
+            opening={open.opening}
             onManage={(key) => setOpen({ kind: 'manage', key })}
             onClose={() => setOpen(null)}
           />
@@ -209,7 +208,28 @@ function hintOf(entry: ConnectorEntry): string {
   }
 }
 
-function Empty({ onAdd, children }: { onAdd: () => void; children: ReactNode }) {
+/** Adding: from the directory, or an MCP server by hand, which many come here for. */
+function AddButtons({ onAdd, onAddMcp }: { onAdd: () => void; onAddMcp: () => void }) {
+  const words = strings().connectors
+  return (
+    <div className="flex shrink-0 items-center gap-2">
+      <Button onClick={onAddMcp} className="px-3.5">
+        <span className="flex items-center gap-1.5">
+          <Icon name="plus" size={14} />
+          {words.custom.title}
+        </span>
+      </Button>
+      <PrimaryButton onClick={onAdd}>
+        <span className="flex items-center gap-1.5">
+          <Icon name="plus" size={14} />
+          {words.page.add}
+        </span>
+      </PrimaryButton>
+    </div>
+  )
+}
+
+function Empty({ onAdd, onAddMcp, children }: { onAdd: () => void; onAddMcp: () => void; children: ReactNode }) {
   const words = strings().connectors.page
   return (
     <>
@@ -222,12 +242,7 @@ function Empty({ onAdd, children }: { onAdd: () => void; children: ReactNode }) 
         <h3 className="mt-5 text-lg font-semibold">{words.emptyTitle}</h3>
         <p className="mt-1.5 max-w-[400px] text-sm text-balance text-muted">{words.emptyText}</p>
         <div className="mt-5">
-          <PrimaryButton onClick={onAdd}>
-            <span className="flex items-center gap-1.5">
-              <Icon name="plus" size={14} />
-              {words.add}
-            </span>
-          </PrimaryButton>
+          <AddButtons onAdd={onAdd} onAddMcp={onAddMcp} />
         </div>
       </div>
       {children}

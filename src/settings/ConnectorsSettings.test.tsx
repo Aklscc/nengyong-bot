@@ -118,6 +118,20 @@ it('takes out a connector that does not connect, and says why', async () => {
   expect(bridge.removeMcpServer).toHaveBeenCalledWith('playwright')
 })
 
+it('adds an MCP server from its JSON straight from the page, with no directory behind it', async () => {
+  const bridge = fakeBridge({ servers: [PLAYWRIGHT] })
+  await renderPage(bridge)
+  await userEvent.click(screen.getByRole('button', { name: '添加 MCP' }))
+  const dialog = await screen.findByRole('dialog', { name: '添加 MCP' })
+  expect(within(dialog).queryByRole('button', { name: '返回' })).not.toBeInTheDocument()
+  const config = '{"mcpServers":{"lovart":{"url":"https://lgw.lovart.ai/v1/openapi/mcp/widgets"}}}'
+  await userEvent.click(within(dialog).getByLabelText('MCP 服务给的 JSON'))
+  await userEvent.paste(config)
+  await userEvent.click(within(dialog).getByRole('button', { name: '连接' }))
+  expect(bridge.addMcpServers).toHaveBeenCalledWith(config)
+  expect(await within(dialog).findByText('lovart 连上了')).toBeInTheDocument()
+})
+
 it('narrows the directory to what the search finds', async () => {
   await renderPage(fakeBridge({}))
   const dialog = await openDirectory()

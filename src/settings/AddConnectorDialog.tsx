@@ -8,6 +8,9 @@ import { CustomConnector } from './CustomConnector'
 import { DialogPages } from './DialogPages'
 import type { Connectors } from './useConnectors'
 
+/** Where the dialog opens: the directory on a category, or straight on adding an MCP server by hand. */
+export type Opening = { kind: 'directory'; category: ConnectorCategory | 'all' } | { kind: 'custom' }
+
 type Step =
   | { kind: 'directory' }
   | { kind: 'detail'; connector: Connector }
@@ -16,18 +19,21 @@ type Step =
 
 interface Props {
   connectors: Connectors
-  category: ConnectorCategory | 'all' // the directory opens on it
+  opening: Opening
   onManage: (key: string) => void // an added one was picked: its own dialog opens instead
   onClose: () => void
 }
 
-/** Adding a connector: pick one from the directory or set up a custom one, connect it, see what it brought. */
-export function AddConnectorDialog({ connectors, category, onManage, onClose }: Props) {
+/** Adding a connector: pick one from the directory, or add an MCP server by hand; connect it, see what it brought. */
+export function AddConnectorDialog({ connectors, opening, onManage, onClose }: Props) {
   const [{ step, side }, setPage] = useState<{ step: Step; side: 'left' | 'right' }>({
-    step: { kind: 'directory' },
+    step: opening.kind === 'custom' ? opening : { kind: 'directory' },
     side: 'right',
   })
-  const [filter, setFilter] = useState<DirectoryFilter>({ category, query: '' })
+  const [filter, setFilter] = useState<DirectoryFilter>({
+    category: opening.kind === 'directory' ? opening.category : 'all',
+    query: '',
+  })
   const goOn = (next: Step) => setPage({ step: next, side: 'right' })
   const goBack = () => setPage({ step: { kind: 'directory' }, side: 'left' })
   // a login still waiting in the browser would keep a port open for minutes
@@ -45,7 +51,6 @@ export function AddConnectorDialog({ connectors, category, onManage, onClose }: 
             filter={filter}
             onFilter={setFilter}
             onPick={(connector) => goOn({ kind: 'detail', connector })}
-            onCustom={() => goOn({ kind: 'custom' })}
             onClose={close}
           />
         )}
@@ -60,12 +65,7 @@ export function AddConnectorDialog({ connectors, category, onManage, onClose }: 
           />
         )}
         {step.kind === 'custom' && (
-          <CustomConnector
-            connectors={connectors}
-            onBack={goBack}
-            onDone={(keys) => goOn({ kind: 'done', keys })}
-            onClose={close}
-          />
+          <CustomConnector connectors={connectors} onDone={(keys) => goOn({ kind: 'done', keys })} onClose={close} />
         )}
         {step.kind === 'done' && <ConnectorDone connectors={connectors} keys={step.keys} onClose={onClose} />}
       </DialogPages>

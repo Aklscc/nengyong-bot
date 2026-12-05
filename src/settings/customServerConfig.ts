@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { strings } from '../../shared/strings'
 
-export type CustomMode = 'remote' | 'local' | 'paste'
+export type CustomMode = 'json' | 'remote' | 'local'
 
 /** What the user filled in on the custom connector page; each mode reads its own fields. */
 export interface CustomFields {
@@ -42,7 +42,7 @@ export function customServerConfig(mode: CustomMode, fields: CustomFields): Buil
       if (broken) return invalid(words.badEnv(broken))
       return built(name, { command, args, ...(lines.length > 0 ? { env: Object.fromEntries(variables) } : {}) })
     }
-    case 'paste': {
+    case 'json': {
       const pasted = Pasted.safeParse(parsedOrNull(fields.config))
       // a config that is not even JSON goes through anyway, for the main process to say what is wrong with it
       return { kind: 'config', config: fields.config, names: pasted.success ? Object.keys(pasted.data.mcpServers) : [] }
