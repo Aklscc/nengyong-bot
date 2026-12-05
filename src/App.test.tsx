@@ -1081,6 +1081,68 @@ describe('the message box', () => {
     await user.click(preview)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
+
+  it('does not start picking messages when a held press lands on the opened image', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await emit({
+      kind: 'entry',
+      botId: 'chief',
+      entry: { ...stamp(1), kind: 'user', text: '', attachments: ['uploads/x/a.png'] },
+    })
+    await user.click(screen.getByRole('button', { name: '查看 a.png' }))
+    fireEvent.pointerDown(within(screen.getByRole('dialog')).getByRole('img', { name: 'a.png' }), { button: 0 })
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(screen.queryByRole('toolbar', { name: '多选操作' })).not.toBeInTheDocument()
+  })
+
+  it('stacks several sent images into one card that says how many, with the files under it', async () => {
+    renderApp()
+    await emit({
+      kind: 'entry',
+      botId: 'chief',
+      entry: {
+        ...stamp(1),
+        kind: 'user',
+        text: '',
+        attachments: ['uploads/x/a.png', 'uploads/y/b.jpg', 'uploads/z/c.webp', 'uploads/w/表.csv'],
+      },
+    })
+    const list = within(screen.getByTestId('messages'))
+    expect(list.getByRole('button', { name: '查看 3 张图片' })).toHaveTextContent('3 张')
+    expect(list.getByText('表.csv')).toBeInTheDocument()
+  })
+
+  it('pages through stacked images with the arrows, the arrow keys and the thumbnails', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await emit({
+      kind: 'entry',
+      botId: 'chief',
+      entry: {
+        ...stamp(1),
+        kind: 'user',
+        text: '',
+        attachments: ['uploads/x/a.png', 'uploads/y/b.jpg', 'uploads/z/c.webp'],
+      },
+    })
+    await user.click(screen.getByRole('button', { name: '查看 3 张图片' }))
+    const preview = () => within(screen.getByRole('dialog'))
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('a.png')
+    expect(preview().getByText('1 / 3')).toBeInTheDocument()
+    expect(preview().getByRole('button', { name: '上一张' })).toHaveAttribute('aria-disabled', 'true')
+
+    await user.click(preview().getByRole('button', { name: '下一张' }))
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('b.jpg')
+    await user.keyboard('{ArrowRight}')
+    expect(preview().getByRole('img', { name: 'c.webp' })).toHaveAttribute('src', 'attachment:uploads/z/c.webp')
+    expect(preview().getByRole('button', { name: '下一张' })).toHaveAttribute('aria-disabled', 'true')
+
+    await user.click(preview().getByRole('button', { name: '第 1 张' }))
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('a.png')
+    await user.click(preview().getByRole('button', { name: '关闭' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
 })
 
 describe('replying to a message', () => {

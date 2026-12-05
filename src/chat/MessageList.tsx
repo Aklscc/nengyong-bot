@@ -1,5 +1,5 @@
-import { AnimatePresence, motion } from 'motion/react'
-import { useRef, useState } from 'react'
+import { motion } from 'motion/react'
+import { useRef } from 'react'
 import { imageType } from '../../shared/attachment'
 import { plainText } from '../../shared/plainText'
 import { Icon } from '../ui/Icon'
@@ -10,12 +10,12 @@ import { useTasks } from '../TasksContext'
 import { ENTER } from '../ui/motion'
 import { miniAppIdsIn } from '../../shared/miniApp'
 import type { Message } from './chatMessages'
-import { ImagePreview } from './ImagePreview'
 import { Markdown } from './Markdown'
 import { useMentions } from './MentionContext'
 import { MentionText } from './MentionText'
 import { MessageActions } from './MessageActions'
 import { SelectableRow } from './SelectableRow'
+import { SentImages } from './SentImages'
 import { type StreamedReplies, useStreamedReply } from './streamedReplies'
 import { AskLine } from './AskLine'
 import type { Selection, SelectionEvent } from './selection'
@@ -250,41 +250,27 @@ function QuotedLine({ text }: { text: string }) {
 
 function SentAttachments({ paths }: { paths: string[] }) {
   const { attachmentUrl } = useMentions()
-  const [previewing, setPreviewing] = useState<string | null>(null)
+  const images = paths
+    .filter((path) => imageType(path))
+    .map((path) => ({ src: attachmentUrl(path), name: fileName(path) }))
   return (
-    <ul aria-label={strings().chat.messages.attachments} className="flex flex-wrap justify-end gap-1.5">
-      <AnimatePresence>
-        {previewing && (
-          <ImagePreview
-            key={previewing}
-            src={attachmentUrl(previewing)}
-            name={fileName(previewing)}
-            onClose={() => setPreviewing(null)}
-          />
-        )}
-      </AnimatePresence>
-      {paths.map((path) => {
-        const name = fileName(path)
-        return (
-          <li key={path}>
-            {imageType(path) ? (
-              <button
-                type="button"
-                aria-label={strings().chat.messages.viewImage(name)}
-                onClick={() => setPreviewing(path)}
-                className="block rounded-2xl"
-              >
-                <img src={attachmentUrl(path)} alt={name} className="max-h-60 max-w-[280px] rounded-2xl shadow-ring" />
-              </button>
-            ) : (
-              <span className="flex max-w-[260px] items-center gap-1.5 rounded-2xl bg-surface px-3.5 py-2.5 text-sm shadow-ring">
-                <Icon name="file" size={16} />
-                <span className="truncate">{name}</span>
-              </span>
-            )}
+    <ul aria-label={strings().chat.messages.attachments} className="flex flex-col items-end gap-1.5">
+      {images.length > 0 && (
+        <li>
+          <SentImages images={images} />
+        </li>
+      )}
+      {paths
+        .filter((path) => !imageType(path))
+        .map((path) => (
+          <li
+            key={path}
+            className="flex max-w-[260px] items-center gap-1.5 rounded-2xl bg-surface px-3.5 py-2.5 text-sm shadow-ring"
+          >
+            <Icon name="file" size={16} />
+            <span className="truncate">{fileName(path)}</span>
           </li>
-        )
-      })}
+        ))}
     </ul>
   )
 }
