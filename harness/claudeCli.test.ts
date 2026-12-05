@@ -94,6 +94,10 @@ it('reads a CodeBuddy error line, which comes with exit code 0, as an error', ()
   ])
 })
 
+it('reads an error line that says nothing as no error', () => {
+  expect(CODEBUDDY_CLI.parse({ type: 'error' })).toEqual([])
+})
+
 it('ignores lines it does not know', () => {
   expect(CLAUDE_CLI.parse({ type: 'rate_limit_event' })).toEqual([])
   expect(CLAUDE_CLI.parse({ type: 'system', subtype: 'hook_started' })).toEqual([])

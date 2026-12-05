@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from 'react'
 import type { TaskView } from '../../shared/bridge'
 import { strings } from '../../shared/strings'
 import type { TaskAgent, TaskProcess, TaskStep } from '../../shared/taskProcess'
-import { durationLabel, silenceOf, type TaskPhase, taskPhase, tokensLabel } from '../taskPhase'
+import { durationLabel, isGoing, silenceOf, type TaskPhase, taskPhase, tokensLabel } from '../taskPhase'
 import { clockLabel } from './TaskFacts'
 
 interface SessionRun {
@@ -61,7 +61,7 @@ function Run({ task, agent, process, phase, now }: RunProps) {
     <>
       {steps.map((step, index) => (
         <Fragment key={(process?.dropped ?? 0) + index}>
-          <Lines step={step} agent={agent} isLast={index === lastIndex} now={now} />
+          <Lines step={step} agent={agent} isLive={isGoing(phase) && index === lastIndex} now={now} />
           {endsAfter(steps, step.at, steps[index + 1]?.at ?? Number.POSITIVE_INFINITY).map((ended) => (
             <Line key={ended.at}>
               {ended.error ? <Warn>✗ {ended.error}</Warn> : <Ok>✓ {strings().task.terminal.ended}</Ok>}
@@ -95,11 +95,11 @@ const GoOn = ({ task }: { task: TaskView }) => (
 interface LinesProps {
   step: TaskStep
   agent: TaskAgent
-  isLast: boolean
+  isLive: boolean // the last step of a task still at work
   now: number
 }
 
-function Lines({ step, agent, isLast, now }: LinesProps) {
+function Lines({ step, agent, isLive, now }: LinesProps) {
   const words = strings().task.terminal
   switch (step.kind) {
     case 'tool': {
@@ -136,7 +136,7 @@ function Lines({ step, agent, isLast, now }: LinesProps) {
     case 'thinking': {
       if (!step.isAgent) return null
       const tokens = tokensLabel(step.tokens ?? 0)
-      if (isLast && step.endedAt === null)
+      if (isLive && step.endedAt === null)
         return (
           <Line>
             <Mark>✻</Mark> {words.thinking(tokens)}

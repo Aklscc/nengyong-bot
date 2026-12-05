@@ -189,6 +189,22 @@ it('gives a Windows text with plain line ends, and saves it back with its own', 
   expect(fs.readFileSync(path.join(workspace.root, 'table.csv'), 'utf8')).toBe('a,b\r\n1,3\r\n')
 })
 
+it('gives the versions a task wrote with Windows line ends in plain ones, as the file is shown', () => {
+  writeWith('task-1', 'notes.txt', 'a\r\nb\r\n')
+  expect(libraryVersions(store, 'chief', 'notes.txt').map((version) => version.content)).toEqual(['a\nb\n'])
+})
+
+it('saves a Windows text with one carriage return per line, whatever line ends it is given', () => {
+  workspace.write('table.csv', 'a,b\r\n1,2\r\n')
+  save('table.csv', 'a,b\r\n1,3\n', null)
+  expect(fs.readFileSync(path.join(workspace.root, 'table.csv'), 'utf8')).toBe('a,b\r\n1,3\r\n')
+})
+
+it('refuses to save a Windows text that its own line ends would make too big to open again', () => {
+  workspace.write('lines.txt', 'a\r\n')
+  expect(() => save('lines.txt', '\n'.repeat(600_000), null)).toThrow('MB')
+})
+
 it('gives no text for a file that is not UTF-8, so saving cannot garble it', () => {
   workspace.write('gbk.csv', new Uint8Array([0xc3, 0xfb, 0xb3, 0xc6, 0x2c, 0x31])) // 名称,1 in GBK
   expect(readLibraryFile(workspace, 'gbk.csv').text).toBeNull()

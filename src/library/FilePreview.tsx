@@ -43,7 +43,7 @@ export function FilePreview({ type, path, text }: { type: FileType; path: string
 /** Why a JSON text cannot be saved, said by the line where it breaks when the parser tells; null when it parses. */
 export function jsonProblem(text: string): string | null {
   try {
-    JSON.parse(text)
+    parseJson(text)
     return null
   } catch (error) {
     const line = /line (\d+)/.exec(String(error))?.[1]
@@ -55,10 +55,13 @@ function JsonPreview({ text }: { text: string }) {
   const problem = jsonProblem(text)
   return (
     <div className="min-h-0 flex-1 overflow-auto px-5 py-4 font-mono text-xs leading-relaxed">
-      {problem === null ? <JsonTree value={JSON.parse(text)} /> : <p className="text-danger">{problem}</p>}
+      {problem === null ? <JsonTree value={parseJson(text)} /> : <p className="text-danger">{problem}</p>}
     </div>
   )
 }
+
+// a file saved with a byte order mark keeps it in its text, and JSON.parse refuses one
+const parseJson = (text: string): unknown => JSON.parse(text.replace(/^\uFEFF/, ''))
 
 function Table({ rows }: { rows: string[][] }) {
   const [head = [], ...body] = rows

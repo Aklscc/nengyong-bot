@@ -105,8 +105,14 @@ function readToEnd(
   }
   child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
     onOutput()
-    const lines = (pending + chunk).split('\n')
-    pending = lines.pop() ?? ''
+    // only the new chunk is searched: a line of several MB (an image read, in base64) comes in many chunks
+    const end = chunk.lastIndexOf('\n')
+    if (end === -1) {
+      pending += chunk
+      return
+    }
+    const lines = (pending + chunk.slice(0, end)).split('\n')
+    pending = chunk.slice(end + 1)
     lines.forEach(read)
   })
   let stderr = ''

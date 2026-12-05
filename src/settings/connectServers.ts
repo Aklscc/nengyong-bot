@@ -4,8 +4,8 @@ import { connectorOf } from './connectorEntries'
 import type { Connectors } from './useConnectors'
 
 /**
- * Adds the servers `names` of `config` and logs in to those that ask for it; the ones that still do not work are taken
- * out again, so nothing broken is left behind, and the first of them is what it throws.
+ * Adds the servers `names` of `config` and logs in to those that ask for it; when one still does not work, every one
+ * of them is taken out again, so nothing broken is left behind, and the first that failed is what it throws.
  */
 export async function connectServers(
   connectors: Connectors,
@@ -14,26 +14,24 @@ export async function connectServers(
   onLogin: (name: string) => void,
 ): Promise<McpServerView[]> {
   let view = await connectors.addServers(config)
-  for (const name of names) {
-    if (view.servers.find((server) => server.name === name)?.kind !== 'needsLogin') continue
-    onLogin(connectorOf(name)?.name ?? name)
-    try {
+  try {
+    for (const name of names) {
+      if (view.servers.find((server) => server.name === name)?.kind !== 'needsLogin') continue
+      onLogin(connectorOf(name)?.name ?? name)
       view = await connectors.logInToServer(name)
-    } catch (error) {
-      await connectors.removeServer(name)
-      throw error
     }
+    const added = view.servers.filter((server) => names.includes(server.name))
+    const broken = added.find((server) => server.kind !== 'ready')
+    if (broken)
+      throw new Error(
+        strings().connectors.detail.failed(
+          connectorOf(broken.name)?.name ?? broken.name,
+          broken.kind === 'failed' ? broken.message : strings().connectors.page.needsLogin,
+        ),
+      )
+    return added
+  } catch (error) {
+    for (const name of names) await connectors.removeServer(name)
+    throw error
   }
-  const added = view.servers.filter((server) => names.includes(server.name))
-  const broken = added.filter((server) => server.kind !== 'ready')
-  for (const server of broken) await connectors.removeServer(server.name)
-  const [first] = broken
-  if (first)
-    throw new Error(
-      strings().connectors.detail.failed(
-        connectorOf(first.name)?.name ?? first.name,
-        first.kind === 'failed' ? first.message : strings().connectors.page.needsLogin,
-      ),
-    )
-  return added
 }

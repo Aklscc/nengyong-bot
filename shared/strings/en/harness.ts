@@ -68,6 +68,8 @@ export const harness: Strings['harness'] = {
     notJson: (reason) => `The MCP config is not valid JSON: ${reason}`,
     commandNotFound:
       'Command not found: check it is installed (npx needs Node.js), or write the command as a full path',
+    nameTaken: (name) =>
+      `There is already an MCP server named "${name}": remove it in connectors first, or give the new one another name`,
     unknownServer: (name) => `There is no MCP server named "${name}"`,
     brokenFile: (problem) => `The MCP config file cannot be read. Fix it first: ${problem}`,
     noServers: 'The config has no mcpServers; maybe only part of it was pasted',

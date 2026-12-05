@@ -718,6 +718,22 @@ describe('App on a scripted bridge', () => {
     expect(bridge.stopTask).toHaveBeenCalledWith('chief', 't1')
   })
 
+  it('reads what an earlier task did once the open one says it continues that task', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(screen.getByRole('button', { name: '展开面板' }))
+    const base = { statusText: '', createdAt: Date.now(), requestedBy: null, isRoutine: false }
+    const earlier = { ...base, id: 't0', title: '修登录', status: 'done', endedAt: Date.now() } as const
+    const current = { ...base, id: 't1', title: '接着修', status: 'running', endedAt: null } as const
+    await emit({ kind: 'tasks', botId: 'chief', tasks: [current, earlier] })
+    const panel = screen.getByRole('complementary', { name: 'Bot 详情' })
+    await user.click(within(panel).getByRole('button', { name: '查看任务 接着修' }))
+    expect(bridge.taskProcess).not.toHaveBeenCalledWith('chief', 't0')
+    await emit({ kind: 'tasks', botId: 'chief', tasks: [{ ...current, continues: 't0' }, earlier] })
+    await emit({ kind: 'tasks', botId: 'chief', tasks: [{ ...current, continues: 't0' }, earlier] })
+    expect(vi.mocked(bridge.taskProcess).mock.calls.filter(([, id]) => id === 't0')).toHaveLength(1)
+  })
+
   it('shows why a task could not be stopped', async () => {
     const user = userEvent.setup()
     bridge.stopTask = vi.fn(async () => {

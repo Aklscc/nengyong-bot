@@ -106,6 +106,21 @@ it('shows what the coding agent did as its terminal would, read only', async () 
   expect(terminal).toHaveTextContent('$ cd repos/app $ claude ● 会话 s-42 · claude-opus-5-5 ⏺ Edit src/login.ts')
 })
 
+it('shows no thinking going on in the terminal of a task that was cut off while its coding agent thought', async () => {
+  const at = Date.now() - 60_000
+  const process: TaskProcess = {
+    taskId: 't1',
+    dropped: 0,
+    steps: [
+      { kind: 'tool', at, tool: 'run_coding_agent', target: 'claude', endedAt: null, error: null },
+      { kind: 'thinking', at, endedAt: null, tokens: 1200, isAgent: true },
+    ],
+  }
+  const { user } = renderLive({ status: 'interrupted', endedAt: at }, process)
+  await user.click(screen.getByRole('button', { name: '终端' }))
+  expect(screen.getByRole('log', { name: '终端' })).not.toHaveTextContent('思考中…')
+})
+
 it('says the user stopped it, not that its coding agent handed back a result, and in which session', () => {
   const at = Date.now()
   const process: TaskProcess = {

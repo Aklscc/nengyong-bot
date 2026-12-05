@@ -101,6 +101,14 @@ it('names the folders to pick from when the top takes no new folder', async () =
   await expect(createWebdavStore(connection('NengyongBot'), 'app-password').check()).rejects.toThrow('这里有：home')
 })
 
+it('says it cannot find an address with no folder there, a typo in it say', async () => {
+  const store = createWebdavStore(
+    { ...connection('NengyongBot'), url: address.replace('/dav/', '/dva/') },
+    'app-password',
+  )
+  await expect(store.check()).rejects.toThrow('找不到这个地址')
+})
+
 it('refuses an address that is not WebDAV, like the web page of a NAS', async () => {
   const page = http.createServer((_, response) => void response.writeHead(405).end())
   await new Promise<void>((resolve) => page.listen(0, '127.0.0.1', resolve))

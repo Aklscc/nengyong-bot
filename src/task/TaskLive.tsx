@@ -90,28 +90,32 @@ export function TaskLive({ botId, task, tasks, flow, onFill }: Props) {
         {view === 'terminal' && <small className="ml-auto text-xs text-muted">{words.readOnly}</small>}
       </div>
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-        {task.agent && view === 'terminal' ? (
-          <TaskTerminal
-            task={task}
-            agent={task.agent}
-            process={process}
-            phase={phase}
-            now={now}
-            earlier={earlier.map((other) => ({ task: other, process: processOf(botId, other.id) }))}
-          />
-        ) : (
-          <>
-            {earlier.length > 0 && <EarlierTasks botId={botId} tasks={earlier} at={task.startedAt ?? task.createdAt} />}
-            <TaskSteps
+        <div>
+          {task.agent && view === 'terminal' ? (
+            <TaskTerminal
               task={task}
+              agent={task.agent}
               process={process}
               phase={phase}
               now={now}
-              model={task.model ?? mainModel}
-              runningLimit={runningLimit}
+              earlier={earlier.map((other) => ({ task: other, process: processOf(botId, other.id) }))}
             />
-          </>
-        )}
+          ) : (
+            <>
+              {earlier.length > 0 && (
+                <EarlierTasks botId={botId} tasks={earlier} at={task.startedAt ?? task.createdAt} />
+              )}
+              <TaskSteps
+                task={task}
+                process={process}
+                phase={phase}
+                now={now}
+                model={task.model ?? mainModel}
+                runningLimit={runningLimit}
+              />
+            </>
+          )}
+        </div>
       </div>
       <TaskFooter
         task={task}

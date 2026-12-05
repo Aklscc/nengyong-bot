@@ -14,6 +14,7 @@ import type { BotBrain } from './types'
 
 const FILE_NAME = 'mcp.json'
 const CONFIG_MAX_CHARS = 100_000
+const OWNER_ONLY = 0o600 // the file holds the tokens pasted into headers and env: no other user may read it
 const TOOL_NAME_MAX = 64 // OpenAI-compatible APIs reject longer function names
 const ServerName = z.string().min(1).max(200)
 
@@ -107,11 +108,13 @@ export function createMcp(dir: string, limits: () => Limits, auth: McpAuth) {
     },
     /** Every server and how it is doing; waits until each has connected or failed. */
     view,
-    /** Adds the servers of a config in Claude Desktop's format, or replaces those of the same name, and connects them. */
+    /** Adds the servers of a config in Claude Desktop's format and connects them; a name already taken is refused. */
     async add(input: unknown): Promise<McpView> {
       if (problem) throw new Error(strings().harness.mcp.brokenFile(problem))
       const added = parseConfig(z.string().max(CONFIG_MAX_CHARS, strings().harness.mcp.tooLong).parse(input))
       if (Object.keys(added).length === 0) throw new Error(strings().harness.mcp.noServers)
+      const taken = Object.keys(added).find((name) => Object.hasOwn(configured, name))
+      if (taken !== undefined) throw new Error(strings().harness.mcp.nameTaken(taken))
       configured = { ...configured, ...added }
       writeConfig(file, configured)
       for (const [name, { server }] of Object.entries(added)) replace(name, connectTo(name, server))
@@ -196,6 +199,7 @@ function withoutSecrets(raw: Record<string, unknown>): Record<string, unknown> {
 function writeConfig(file: string, configured: Record<string, Configured>) {
   const mcpServers = Object.fromEntries(Object.entries(configured).map(([name, { raw }]) => [name, raw]))
   fs.writeFileSync(file, `${JSON.stringify({ mcpServers }, null, 2)}\n`)
+  fs.chmodSync(file, OWNER_ONLY)
 }
 
 function parseConfig(text: string): Record<string, Configured> {

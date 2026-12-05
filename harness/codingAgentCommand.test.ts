@@ -57,6 +57,8 @@ it('lets through asking one its version or help, and the subcommands that manage
     'claude config get model',
     'claude mcp add github -- npx -y github-mcp',
     'codex login status',
+    'codex exec --help',
+    'opencode run --help | head -40',
   ]
   expect(runBy(commands)).toEqual(commands.map(() => undefined))
 })

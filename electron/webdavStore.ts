@@ -51,6 +51,7 @@ export function createWebdavStore(connection: WebdavConnection, password: string
         await expect(httpRequest({ method: 'MKCOL', url, headers: { authorization } }), [405, 409])
       // a web page answers MKCOL with 405 too, so only a WebDAV multistatus proves the folder is really there
       const { status } = await propfind(root, '0')
+      if (status === 404 && (await propfind(base, '0')).status === 404) throw webdavError(404)
       if (status === 404) throw new Error(strings().backup.errors.noNewFolder(await namesIn(base)))
       if (status !== 207) throw new Error(strings().backup.errors.notWebdav)
       for (const url of [new URL('snapshots/', root), new URL('blobs/', root)])

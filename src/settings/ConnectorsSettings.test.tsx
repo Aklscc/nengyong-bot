@@ -178,6 +178,22 @@ it('adds an MCP server from its JSON straight from the page, with no directory b
   expect(await within(dialog).findByText('lovart 连上了')).toBeInTheDocument()
 })
 
+it('takes out every server of a pasted JSON when one of them does not connect', async () => {
+  const bridge = fakeBridge({ servers: [PLAYWRIGHT] }, (name) =>
+    name === 'broken'
+      ? { kind: 'failed', name, message: '找不到 npx', config: '{}', bots: [] }
+      : { ...PLAYWRIGHT, name },
+  )
+  await renderPage(bridge)
+  await userEvent.click(screen.getByRole('button', { name: '添加 MCP' }))
+  const dialog = await screen.findByRole('dialog', { name: '添加 MCP' })
+  await userEvent.click(within(dialog).getByLabelText('MCP 服务给的 JSON'))
+  await userEvent.paste('{"mcpServers":{"lovart":{"url":"https://lgw.lovart.ai/mcp"},"broken":{"command":"npx"}}}')
+  await userEvent.click(within(dialog).getByRole('button', { name: '连接' }))
+  expect(await within(dialog).findByText('broken 连不上：找不到 npx')).toBeInTheDocument()
+  expect(bridge.removeMcpServer.mock.calls).toEqual([['lovart'], ['broken']])
+})
+
 it('narrows the directory to what the search finds', async () => {
   await renderPage(fakeBridge({}))
   const dialog = await openDirectory()

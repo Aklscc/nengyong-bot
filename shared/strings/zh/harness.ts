@@ -60,6 +60,7 @@ export const harness = {
     invalid: (where: string, reason: string) => `MCP 配置有误（${where}）：${reason}`,
     notJson: (reason: string) => `MCP 配置不是合法的 JSON：${reason}`,
     commandNotFound: '找不到这个命令：确认已经装好（npx 要先装 Node.js），或者把 command 写成完整路径',
+    nameTaken: (name: string) => `已经有叫「${name}」的 MCP 服务了：先在连接器里移除它，或者给新的换个名字`,
     unknownServer: (name: string) => `没有叫「${name}」的 MCP 服务`,
     brokenFile: (problem: string) => `MCP 配置文件读不出来，先修好它：${problem}`,
     noServers: '配置里没有 mcpServers，看看是不是只粘了一半',

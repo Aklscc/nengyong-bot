@@ -25,6 +25,15 @@ it('calls a running task stuck once it has said nothing for two minutes', () => 
   expect(taskPhase(task({ heardAt: NOW - STALL_AFTER_MS }), undefined, NOW)).toBe('stalled')
 })
 
+it('does not call it stuck while a tool of its own runs, which says nothing until it returns', () => {
+  const silent = task({ heardAt: NOW - STALL_AFTER_MS })
+  const command = { kind: 'tool', at: 0, tool: 'run_command', target: 'npm install', error: null } as const
+  expect(taskPhase(silent, processOf({ ...command, endedAt: null }), NOW)).toBe('running')
+  expect(taskPhase(silent, processOf({ ...command, endedAt: 5 }), NOW)).toBe('stalled')
+  const agent = { kind: 'tool', at: 0, tool: 'run_coding_agent', target: 'claude', endedAt: null, error: null } as const
+  expect(taskPhase(silent, processOf(agent), NOW)).toBe('stalled')
+})
+
 it('waits longer before calling it stuck when the user chose to wait', () => {
   expect(taskPhase(task({ heardAt: NOW - STALL_AFTER_MS }), undefined, NOW, 2 * STALL_AFTER_MS)).toBe('running')
 })
@@ -41,6 +50,11 @@ it('says a stopped task is still stopping while its coding agent has not exited'
   expect(taskPhase(task({ status: 'stopped' }), running, NOW)).toBe('stopping')
   const exited = processOf({ kind: 'tool', at: 0, tool: 'run_coding_agent', target: 'claude', endedAt: 5, error: null })
   expect(taskPhase(task({ status: 'stopped' }), exited, NOW)).toBe('stopped')
+})
+
+it('says a stopped task is stopped once its coding agent had long enough to exit, though no exit was recorded', () => {
+  const running = processOf({ kind: 'tool', at: 0, tool: 'run_coding_agent', target: 'c', endedAt: null, error: null })
+  expect(taskPhase(task({ status: 'stopped', endedAt: NOW - 60_000 }), running, NOW)).toBe('stopped')
 })
 
 it('tells what a running task does now: thinking and how far, the tool it uses, or what it last said', () => {

@@ -115,13 +115,14 @@ it('keeps the servers added before and starts from them next time', async () => 
   ])
 })
 
-it('replaces a server added again under the same name', async () => {
+it('refuses a server under a name already taken, and keeps the one there as it was', async () => {
   const mcp = open()
   await mcp.add(echoConfig('echo'))
-  const { servers } = await mcp.add(
-    JSON.stringify({ mcpServers: { echo: { command: 'nengyongbot-no-such-command' } } }),
-  )
-  expect(servers).toMatchObject([{ kind: 'failed', name: 'echo' }])
+  await expect(
+    mcp.add(JSON.stringify({ mcpServers: { echo: { command: 'nengyongbot-no-such-command' } } })),
+  ).rejects.toThrow('已经有叫「echo」的 MCP 服务了')
+  expect((await mcp.view()).servers).toMatchObject([{ kind: 'ready', name: 'echo' }])
+  expect(open().configured()).toEqual(['echo'])
 })
 
 it('removes a server from the config, and its tools from tasks', async () => {

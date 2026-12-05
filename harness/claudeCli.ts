@@ -93,6 +93,7 @@ function parseClaude(line: unknown): CliEvent[] {
     case 'result':
       return resultEvents(event)
     case 'error':
+      if (event.error === undefined) return []
       return [{ kind: 'error', message: typeof event.error === 'string' ? event.error : JSON.stringify(event.error) }]
     default:
       return event satisfies never

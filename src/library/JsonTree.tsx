@@ -1,3 +1,5 @@
+import { type ReactNode, useState } from 'react'
+
 const OPEN_DEPTH = 2 // deeper branches start folded, so a big file opens on its outline
 
 /** A parsed JSON value as a tree whose objects and arrays fold. */
@@ -16,20 +18,28 @@ function JsonNode({ name, value, depth }: { name: string | null; value: unknown;
         </span>
       </div>
     )
+  return <JsonBranch label={label} value={value} depth={depth} />
+}
+
+/** An object or an array; folded, it lays out none of what is inside, so a big file opens at once. */
+function JsonBranch({ label, value, depth }: { label: ReactNode; value: object; depth: number }) {
+  const [isOpen, setOpen] = useState(depth < OPEN_DEPTH)
   const children = Array.isArray(value)
     ? value.map((child, index) => [String(index), child] as const)
     : Object.entries(value)
   return (
-    <details open={depth < OPEN_DEPTH}>
+    <details open={isOpen} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>
         {label}
         <span className="text-muted">{Array.isArray(value) ? `[${children.length}]` : `{${children.length}}`}</span>
       </summary>
-      <div className="ml-1 border-l border-line pl-4">
-        {children.map(([key, child]) => (
-          <JsonNode key={key} name={key} value={child} depth={depth + 1} />
-        ))}
-      </div>
+      {isOpen && (
+        <div className="ml-1 border-l border-line pl-4">
+          {children.map(([key, child]) => (
+            <JsonNode key={key} name={key} value={child} depth={depth + 1} />
+          ))}
+        </div>
+      )}
     </details>
   )
 }

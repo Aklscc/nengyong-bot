@@ -67,12 +67,13 @@ export function saveLibraryFile(
   modifiedAt: number | null,
 ): LibrarySave {
   const { absolute } = libraryFile(workspace, wanted)
-  if (Buffer.byteLength(content) > LIBRARY_TEXT_MAX_BYTES)
-    throw new Error(strings().harness.library.tooBig(LIBRARY_TEXT_MAX_BYTES / BYTES_PER_MB))
   const { mtimeMs, size } = fs.statSync(absolute)
   if (modifiedAt !== null && mtimeMs !== modifiedAt) return { kind: 'changed' }
   const isWindowsText = size <= LIBRARY_TEXT_MAX_BYTES && fs.readFileSync(absolute, 'utf8').includes('\r\n')
-  fs.writeFileSync(absolute, isWindowsText ? content.replaceAll('\n', '\r\n') : content)
+  const written = isWindowsText ? content.replace(/\r?\n/g, '\r\n') : content
+  if (Buffer.byteLength(written) > LIBRARY_TEXT_MAX_BYTES)
+    throw new Error(strings().harness.library.tooBig(LIBRARY_TEXT_MAX_BYTES / BYTES_PER_MB))
+  fs.writeFileSync(absolute, written)
   const file = readLibraryFile(workspace, absolute)
   const entry = store.append(botId, { kind: 'file-edit', path: file.path, content })
   emit({ kind: 'entry', botId, entry: { seq: entry.seq, at: entry.at, kind: 'file-edit', path: file.path } }) // as history reads it
@@ -82,7 +83,8 @@ export function saveLibraryFile(
 
 /**
  * The texts a file had, oldest first, as far as the records tell: an edit is replayed on the text before it, and once
- * one cannot be (something unrecorded changed the file), nothing is known until the next whole write.
+ * one cannot be (something unrecorded changed the file), nothing is known until the next whole write. Edits replay on
+ * the text as written; each version comes with plain line ends, as the file itself is shown.
  */
 export function libraryVersions(store: Store, botId: string, file: string): LibraryVersion[] {
   const versions: (LibraryVersion & { transcriptId: string })[] = []
@@ -96,7 +98,7 @@ export function libraryVersions(store: Store, botId: string, file: string): Libr
     if (last && !last.isByUser && !version.isByUser && last.transcriptId === transcriptId) versions.pop()
     versions.push(version)
   }
-  return versions.map(({ at, isByUser, content }) => ({ at, isByUser, content }))
+  return versions.map(({ at, isByUser, content }) => ({ at, isByUser, content: content.replaceAll('\r\n', '\n') }))
 }
 
 function contentAfter(entry: Entry, before: string | undefined): string | undefined {

@@ -14,9 +14,10 @@ export function loginShellEnv(): Promise<Record<string, string> | undefined> {
   return cached
 }
 
-/** Reads it again: what the user just installed may have added to their profile. */
+/** Reads it again: what the user just installed may have added to their profile. A failed read keeps the last one. */
 export function rereadLoginShellEnv(): Promise<Record<string, string> | undefined> {
-  cached = readLoginShellEnv()
+  const previous = cached
+  cached = readLoginShellEnv().then((env) => env ?? previous ?? undefined)
   return cached
 }
 
@@ -29,10 +30,13 @@ export async function loginShellPath(): Promise<string | undefined> {
 async function readLoginShellEnv(): Promise<Record<string, string> | undefined> {
   if (process.platform === 'win32') return undefined
   try {
-    const { stdout } = await promisify(execFile)(process.env.SHELL || '/bin/sh', ['-ilc', SCRIPT], {
+    const shell = promisify(execFile)(process.env.SHELL || '/bin/sh', ['-ilc', SCRIPT], {
       timeout: SHELL_TIMEOUT_MS,
       maxBuffer: ENV_MAX_BYTES,
+      killSignal: 'SIGKILL', // an interactive shell ignores SIGTERM, so the timeout would never end it
     })
+    shell.child.stdin?.end() // a profile that reads input would otherwise wait for it forever
+    const { stdout } = await shell
     const [, shellPath, listed = ''] = stdout.split(MARKER)
     if (!shellPath) return undefined
     const variables = listed.split('\0').flatMap((line) => {
@@ -41,7 +45,8 @@ async function readLoginShellEnv(): Promise<Record<string, string> | undefined> 
     })
     return { ...Object.fromEntries(variables), PATH: shellPath }
   } catch (error) {
-    console.error('could not read the environment of the login shell:', error)
+    // the message only: the error also carries the stdout, which may already hold every variable and its secrets
+    console.error('could not read the environment of the login shell:', error instanceof Error ? error.message : error)
     return undefined
   }
 }

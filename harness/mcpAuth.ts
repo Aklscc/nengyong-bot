@@ -57,7 +57,7 @@ export function createMcpAuth({ store, openUrl }: { store: McpLoginStore; openUr
         await auth(provider, { serverUrl: url, authorizationCode: code, callbackState: state })
       } finally {
         callback.close()
-        cancel = null
+        if (cancel === callback.cancel) cancel = null
       }
     },
     cancelLogin: () => cancel?.(),
@@ -136,8 +136,8 @@ async function listenForCallback(): Promise<Callback> {
   })
   result.catch(() => {}) // a login nobody waits for any more must not crash the app
   const server = http.createServer((request, response) => {
-    const query = new URL(request.url ?? '/', 'http://127.0.0.1').searchParams
-    if (!request.url?.startsWith(CALLBACK_PATH)) {
+    const { pathname, searchParams: query } = new URL(request.url ?? '/', 'http://127.0.0.1')
+    if (pathname !== CALLBACK_PATH) {
       response.writeHead(404).end()
       return
     }

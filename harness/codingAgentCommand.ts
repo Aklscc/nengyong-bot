@@ -62,10 +62,10 @@ function commandOf(words: string[]): string[] {
   return start === -1 ? [] : commandOf(rest.slice(start))
 }
 
-function isWork([, first]: string[]): boolean {
+function isWork([, first, ...rest]: string[]): boolean {
   if (first === undefined) return true
-  if (/^[a-z][\w-]*$/.test(first)) return WORK_SUBCOMMANDS.has(first)
-  return !PRINTS_AND_EXITS.has(first)
+  if (PRINTS_AND_EXITS.has(first) || rest.includes('--help')) return false
+  return /^[a-z][\w-]*$/.test(first) ? WORK_SUBCOMMANDS.has(first) : true
 }
 
 function binaryOf(program: string | undefined): string | undefined {
