@@ -31,7 +31,6 @@ export type SettingsPage =
 
 const PAGES: { page: Exclude<SettingsPage, 'releases'>; label: string; icon: IconName; isDebugOnly?: boolean }[] = [
   { page: 'general', label: strings().settings.dialog.pages.general, icon: 'gear' },
-  { page: 'nengyongKey', label: strings().settings.dialog.pages.nengyongKey, icon: 'key' },
   { page: 'model', label: strings().settings.dialog.pages.model, icon: 'cube' },
   { page: 'connectors', label: strings().settings.dialog.pages.connectors, icon: 'plug' },
   { page: 'devices', label: strings().settings.dialog.pages.devices, icon: 'phone' },
