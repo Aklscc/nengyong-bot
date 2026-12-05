@@ -31,6 +31,11 @@ const bridge: NengyongBotBridge = {
   setRoutineEnabled: (botId, routineId, isEnabled) =>
     ipcRenderer.invoke('nengyongbot:setRoutineEnabled', botId, routineId, isEnabled),
   openLibraryItem: (path) => ipcRenderer.invoke('nengyongbot:openLibraryItem', path),
+  revealLibraryItem: (path) => ipcRenderer.invoke('nengyongbot:revealLibraryItem', path),
+  readLibraryFile: (path) => ipcRenderer.invoke('nengyongbot:readLibraryFile', path),
+  saveLibraryFile: (botId, path, content, modifiedAt) =>
+    ipcRenderer.invoke('nengyongbot:saveLibraryFile', botId, path, content, modifiedAt),
+  libraryVersions: (botId, path) => ipcRenderer.invoke('nengyongbot:libraryVersions', botId, path),
   stopReply: (botId, runId) => ipcRenderer.invoke('nengyongbot:stopReply', botId, runId),
   stopTask: (botId, taskId) => ipcRenderer.invoke('nengyongbot:stopTask', botId, taskId),
   taskProcess: (botId, taskId) => ipcRenderer.invoke('nengyongbot:taskProcess', botId, taskId),

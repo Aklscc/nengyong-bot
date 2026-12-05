@@ -13,6 +13,7 @@ import { devices } from './en/devices'
 import { harness } from './en/harness'
 import { identities } from './en/identities'
 import { island } from './en/island'
+import { library } from './en/library'
 import { main } from './en/main'
 import { miniApp } from './en/miniApp'
 import { models } from './en/models'
@@ -42,6 +43,7 @@ export const en: Strings = {
   harness,
   identities,
   island,
+  library,
   main,
   miniApp,
   models,

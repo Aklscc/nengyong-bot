@@ -77,6 +77,7 @@ function transcriptMessages(entries: Entry[], bot: Bot, bots: Bot[], now: number
       e.kind === 'skill-answer' ||
       e.kind === 'duty-answer' ||
       e.kind === 'ask-ignored' ||
+      e.kind === 'file-edit' ||
       (e.kind === 'tool' && !ask && !started)
     )
       return []

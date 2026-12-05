@@ -51,6 +51,7 @@ export const harness = {
   library: {
     outside: (path: string) => `路径超出本地资料库：${path}`,
     missing: (path: string) => `资料库里没有这个文件：${path}`,
+    tooBig: (megabytes: number) => `超过 ${megabytes} MB 的文件不能在这里改，保存不了`,
   },
   mcp: {
     commandOrUrl: '每个服务要么写 command（本机程序），要么写 url（远程地址）',

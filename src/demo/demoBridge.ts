@@ -29,6 +29,7 @@ import {
   demoDutyPlan,
 } from './demoData'
 import { demoBackup } from './demoBackup'
+import { demoLibrary } from './demoLibrary'
 import { demoConnectors } from './demoConnectors'
 import { demoContext, demoTraces } from './demoDebug'
 import { DEMO_MINI_APP_FILES } from './demoMiniApps'
@@ -390,6 +391,7 @@ export function createDemoBridge(): NengyongBotBridge {
     openDataDir: webOnly,
     moveDataDir: webOnly,
     openLibraryItem: webOnly,
+    ...demoLibrary(webOnly),
     exportData: webOnly,
     importData: webOnly,
     ...demoBackup(emit, webOnly),

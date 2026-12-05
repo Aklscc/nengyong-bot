@@ -58,6 +58,7 @@ export const harness: Strings['harness'] = {
   library: {
     outside: (path) => `The path is outside the library: ${path}`,
     missing: (path) => `The library has no such file: ${path}`,
+    tooBig: (megabytes) => `Files over ${megabytes} MB can't be edited here, so this wasn't saved`,
   },
   mcp: {
     commandOrUrl: 'Each server needs either a command (a program on this computer) or a url (a remote address)',

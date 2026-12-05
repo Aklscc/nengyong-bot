@@ -15,6 +15,7 @@ import { createDrafts, fillWith } from './chat/drafts'
 import { PairingDialog } from './devices/PairingDialog'
 import { BotIsland } from './island/BotIsland'
 import { useIslandNotices } from './island/useIslandNotices'
+import { LibraryDialog } from './library/LibraryDialog'
 import { MiniAppHost } from './miniApp/MiniAppHost'
 import { EMPTY_RUNS, miniAppRuns, rectOf } from './miniApp/miniAppRuns'
 import { NavigationContext, type TaskRef } from './NavigationContext'
@@ -72,6 +73,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
   const [panelOpen, setPanelOpen] = usePersistentState('panelOpen', Closed)
   const panelNav = usePanelNav(() => setPanelOpen(true))
   const [skillFiles, setSkillFiles] = useState<SkillFilesTarget | null>(null)
+  const [libraryFile, setLibraryFile] = useState<{ botId: string; path: string } | null>(null)
   const [drafts] = useState(createDrafts)
   const [sidebar, setSidebar] = useState(() => {
     const now = Date.now()
@@ -98,6 +100,12 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
   const revealOf = ({ ref }: SkillFilesTarget) =>
     ref.kind === 'installed' ? () => bridge.revealSkill(ref.botId, ref.name) : undefined
   const fill = (id: string, text: string) => drafts.edit(id, fillWith(text))
+  // a reply links a file by its absolute path; the dialog knows it by its path in the library, as the panel lists it
+  const openLibraryFile = (botId: string, path: string) =>
+    bridge.readLibraryFile(path).then(
+      (file) => setLibraryFile({ botId, path: file.path }),
+      (error) => harness.reportFailure(strings().app.failures.openFile, error),
+    )
   const harness = useHarness(bridge, {
     activeId: bot.id,
     sidebar,
@@ -179,7 +187,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                   bubbleColor={preferences.accent === 'bot' ? bot.color : undefined}
                   sendKey={preferences.sendKey}
                   attachmentUrl={bridge.attachmentUrl}
-                  onOpenFile={(path) => harness.openLibraryItem(bot.id, path)}
+                  onOpenFile={(path) => openLibraryFile(bot.id, path)}
                   onSend={(text, files, quoteSeq) => harness.send(bot.id, text, files, quoteSeq, viewing?.id ?? null)}
                   onStopReply={() => harness.stopReply(bot.id)}
                   onDelete={(seqs) => harness.deleteMessages(bot.id, seqs)}
@@ -238,7 +246,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                     thumbUrl={thumbUrl}
                     onToggleRoutine={(routineId, isEnabled) => harness.setRoutineEnabled(bot.id, routineId, isEnabled)}
                     onReview={(isOn) => harness.setDutyReview(bot.id, isOn)}
-                    onOpenLibraryItem={(path) => harness.openLibraryItem(bot.id, path)}
+                    onOpenLibraryItem={(path) => openLibraryFile(bot.id, path)}
                     onRename={(name) => setSidebar((state) => renameBot(state, bot.id, name))}
                     onPickLook={(look) => setSidebar((state) => setBotLook(state, bot.id, look))}
                     onPickAvatar={(avatar) => setSidebar((state) => setBotAvatar(state, bot.id, avatar))}
@@ -254,6 +262,22 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                     reader={bridge}
                     onReveal={revealOf(skillFiles)}
                     onClose={() => setSkillFiles(null)}
+                  />
+                )}
+              </AnimatePresence>
+              <AnimatePresence>
+                {libraryFile && (
+                  <LibraryDialog
+                    botId={libraryFile.botId}
+                    botName={bots.find((candidate) => candidate.id === libraryFile.botId)?.name ?? libraryFile.botId}
+                    library={harness.thread(libraryFile.botId).panel.library}
+                    path={libraryFile.path}
+                    reader={bridge}
+                    onAsk={(text) => {
+                      setLibraryFile(null)
+                      fill(libraryFile.botId, text)
+                    }}
+                    onClose={() => setLibraryFile(null)}
                   />
                 )}
               </AnimatePresence>

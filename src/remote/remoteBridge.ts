@@ -118,6 +118,10 @@ export function createRemoteBridge(): { bridge: NengyongBotBridge; connection: C
     openLibraryItem: async (path) => {
       window.open(REMOTE_API.library + pathOf(path), '_blank', 'noopener')
     },
+    revealLibraryItem: desktopOnly,
+    readLibraryFile: desktopOnly,
+    saveLibraryFile: desktopOnly,
+    libraryVersions: desktopOnly,
     stopReply: (botId, runId) => call('stopReply', [botId, runId]),
     stopTask: (botId, taskId) => call('stopTask', [botId, taskId]),
     taskProcess: (botId, taskId) => call('taskProcess', [botId, taskId]),

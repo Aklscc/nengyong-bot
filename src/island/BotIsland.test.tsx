@@ -33,6 +33,7 @@ const context: ContextView = {
       routine: 0,
       'task-result': 0,
       'skill-answer': 0,
+      'file-edit': 0,
       'duty-answer': 0,
       'ask-ignored': 0,
       tool: 0,

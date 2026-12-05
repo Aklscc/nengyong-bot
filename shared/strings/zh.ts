@@ -12,6 +12,7 @@ import { devices } from './zh/devices'
 import { harness } from './zh/harness'
 import { identities } from './zh/identities'
 import { island } from './zh/island'
+import { library } from './zh/library'
 import { main } from './zh/main'
 import { miniApp } from './zh/miniApp'
 import { models } from './zh/models'
@@ -41,6 +42,7 @@ export const zh = {
   harness,
   identities,
   island,
+  library,
   main,
   miniApp,
   models,

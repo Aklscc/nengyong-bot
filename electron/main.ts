@@ -194,11 +194,12 @@ function createWindow() {
     openOutside(url)
     return { action: 'deny' }
   })
-  // a mini app's page stays its own: a link in it opens in the browser instead of replacing it
+  // a mini app's page stays its own: a link in it opens in the browser instead of replacing it. Any other frame (a
+  // library page previewed from srcdoc) just stays put: its script could otherwise open the browser unasked, again and again
   win.webContents.on('will-frame-navigate', (e) => {
     if (e.isMainFrame || e.url.startsWith(`${MINI_APP_SCHEME}:`)) return
     e.preventDefault()
-    openOutside(e.url)
+    if (e.frame?.url.startsWith(`${MINI_APP_SCHEME}:`)) openOutside(e.url)
   })
   win.webContents.on('will-navigate', (e, url) => {
     // Vite's full reload is a navigation to the dev server itself; blocking it would open the app in a browser tab

@@ -215,7 +215,7 @@ export function createTaskRunner(options: TaskRunnerOptions) {
       onPart: (part) => recorder.record(task.id, partChange(part)),
       onEntry: (entry) => {
         if (entry.kind === 'bot') recorder.record(task.id, { kind: 'say', text: entry.text, isAgent: false })
-        if (entry.kind === 'tool' && entry.name === 'write_file')
+        if (entry.kind === 'tool' && (entry.name === 'write_file' || entry.name === 'edit_file'))
           emit({ kind: 'library', botId: task.botId, library: libraryItems(store, workspace, task.botId) })
       },
       trace: { title: task.title, inputs: [brief], compaction: null },

@@ -48,6 +48,12 @@ export interface NengyongBotBridge {
   setDebug: (isOn: boolean) => Promise<void> // context and trace events are sent only while debug mode is on
   setRoutineEnabled: (botId: string, routineId: string, isEnabled: boolean) => Promise<void>
   openLibraryItem: (path: string) => Promise<void> // relative to the library, or absolute inside it
+  revealLibraryItem: (path: string) => Promise<void> // shows it in Finder
+  readLibraryFile: (path: string) => Promise<LibraryFile> // for the library dialog
+  // the user's edit, as botId's: written only if the file is still as read at `modifiedAt`; null overwrites whatever is
+  // there now. botId's chat records it, so the bot knows on its next turn
+  saveLibraryFile: (botId: string, path: string, content: string, modifiedAt: number | null) => Promise<LibrarySave>
+  libraryVersions: (botId: string, path: string) => Promise<LibraryVersion[]> // what botId and the user wrote to it, oldest first
   // the user's answer to an install card in botId's chat: the skills to install, none to turn it down; throws a
   // readable reason once the card has expired
   answerSkillOffer: (botId: string, offer: string, names: string[]) => Promise<void>
@@ -180,6 +186,9 @@ export const Entry = z.discriminatedUnion('kind', [
   }),
   // the user ignored the ask at seq `ask` of this chat: it no longer waits on them, and the bot is not woken for it
   z.object({ ...stamp, kind: z.literal('ask-ignored'), ask: z.number().int() }),
+  // the user saved a file of the library in the app: its whole text after; the bot is not woken, it reads this next turn
+  // content: absent where the chat is read as history; only the version history reads it
+  z.object({ ...stamp, kind: z.literal('file-edit'), path: z.string(), content: z.string().optional() }),
   z.object({
     ...stamp,
     kind: z.literal('tool'),
@@ -251,6 +260,23 @@ export interface LibraryItem {
   kind: 'file' | 'doc' | 'media'
   path: string
   writtenAt: number
+}
+
+/** One file of the library as the library dialog opens it. */
+export interface LibraryFile {
+  path: string // relative to the library
+  text: string | null // null when it is not text, or too big to edit here
+  modifiedAt: number // on disk, in ms: saving compares it to tell whether something else wrote the file meanwhile
+}
+
+/** saved: written, and the file as it is now; changed: something else wrote the file since it was read, nothing was written. */
+export type LibrarySave = { kind: 'saved'; file: LibraryFile; writtenAt: number } | { kind: 'changed' }
+
+/** A text the file had: written by the bot (a task's writes and edits count once) or saved by the user. */
+export interface LibraryVersion {
+  at: number
+  isByUser: boolean
+  content: string
 }
 
 export interface TaskView {

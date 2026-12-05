@@ -155,6 +155,16 @@ The sync plan draft is in \`sync/sync-plan-draft.md\` if you want a look.`,
     settingsShot: 'screenshots/sync-settings.png',
     conflictShot: 'screenshots/sync-conflict.png',
   },
+  libraryTexts: {
+    export:
+      '{\n  "bot": "Max",\n  "exportedAt": "2026-12-03",\n  "devices": [\n    { "name": "MacBook", "lastSync": "today 9:12", "pending": 0 },\n    { "name": "iPhone", "lastSync": "yesterday 22:40", "pending": 3 }\n  ]\n}\n',
+    syncPlan:
+      '# Sync plan draft\n\n## Goals\n\n- Notes sync between phone and computer **within 5 seconds**\n- Edit offline as usual; merge once back online\n\n## Conflicts\n\nWhen both sides changed the same part, keep both and let the user choose.\n\n| Case | Handling |\n| --- | --- |\n| Only one side changed | Merge |\n| Different parts changed | Merge automatically |\n| Same part changed | Keep both, ask the user |\n',
+    feedback:
+      '# Sync feedback\n\n1. Edits made on the phone take a long time to show on the computer\n2. The conflict prompt is unclear about which copy to pick\n3. Show when the last sync happened\n',
+    releaseNotes:
+      '# v0.8 release notes\n\n## New\n\n- Open and edit library files in the app\n- Version history\n\n## Fixed\n\n- Sync sometimes got stuck\n',
+  },
   bridge: {
     autoReply: "Got it, noted. I'll check with you before doing anything.",
     learnWord: 'flow',

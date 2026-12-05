@@ -3,7 +3,14 @@ import { app, type BrowserWindow, shell } from 'electron'
 import { z } from 'zod'
 import { createHarness } from '../harness/agent'
 import { welcome } from '../harness/duty'
-import { libraryFile, libraryItems } from '../harness/library'
+import {
+  LIBRARY_TEXT_MAX_BYTES,
+  libraryFile,
+  libraryItems,
+  libraryVersions,
+  readLibraryFile,
+  saveLibraryFile,
+} from '../harness/library'
 import { createLimits } from '../harness/limits'
 import { createCodingAgents } from '../harness/codingAgents'
 import { createMcp, serversOf } from '../harness/mcp'
@@ -58,6 +65,7 @@ interface Context {
 const RoutineId = z.string().min(1).max(100)
 const AskText = z.string().trim().min(1).max(MESSAGE_MAX_CHARS)
 const LibraryPath = z.string().min(1).max(1000)
+const LibraryText = z.string().max(LIBRARY_TEXT_MAX_BYTES)
 const TaskId = z.string().min(1).max(100)
 const RunId = z.string().min(1).max(100)
 const Seqs = z.array(z.number().int().min(1)).min(1)
@@ -192,6 +200,17 @@ export function createHandlers({ home, dataDir, store, emit, window, onLanguageC
       const name = path.basename(absolute)
       if (failure) throw new Error(strings().main.library.cannotOpen(name, failure))
     },
+    revealLibraryItem: (file) => shell.showItemInFolder(libraryFile(workspace, LibraryPath.parse(file)).absolute),
+    readLibraryFile: (file) => readLibraryFile(workspace, LibraryPath.parse(file)),
+    saveLibraryFile: (botId, file, content, modifiedAt) =>
+      saveLibraryFile(
+        { store, workspace, emit },
+        BotId.parse(botId),
+        LibraryPath.parse(file),
+        LibraryText.parse(content),
+        z.number().nullable().parse(modifiedAt),
+      ),
+    libraryVersions: (botId, file) => libraryVersions(store, BotId.parse(botId), LibraryPath.parse(file)),
     setRoutineEnabled: (botId, routineId, isEnabled) =>
       patchRoutine(store, emit, BotId.parse(botId), RoutineId.parse(routineId), {
         isEnabled: z.boolean().parse(isEnabled),

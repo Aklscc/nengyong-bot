@@ -87,15 +87,6 @@ const openSecretaryPanel = async () => {
   return user
 }
 
-it('reports why a library file could not be opened', async () => {
-  const { user } = renderDemoApp()
-  await user.click(screen.getByRole('button', { name: '展开面板' }))
-  const panel = screen.getByRole('complementary', { name: 'Bot 详情' })
-  await user.click(within(panel).getByRole('button', { name: '资料库' }))
-  await user.click(await within(panel).findByRole('button', { name: /同步方案草稿\.md/ }))
-  expect(await screen.findByText(/打开文件失败：网页版不能做这件事/)).toBeInTheDocument()
-})
-
 it('shows an empty feed for bots without routines', async () => {
   await openSecretaryPanel()
   expect(screen.getByText('暂无近况')).toBeInTheDocument()
