@@ -105,6 +105,8 @@ export interface NengyongBotBridge {
   setSearchAccount: (accountId: string | null) => Promise<ModelServicesView> // null turns web search off
   getCodingAgents: () => Promise<CodingAgentView[]> // looks on this computer again on every call
   setCodingAgentAdded: (id: string, isAdded: boolean) => Promise<CodingAgentView[]> // only added ones are offered to tasks
+  getCliTools: () => Promise<CliToolView[]> // looks on this computer again on every call
+  setCliToolAdded: (id: string, isAdded: boolean) => Promise<CliToolView[]> // only added ones are in the prompt of tasks
   getMcpConfig: () => Promise<McpConfigView> // waits until every server has connected or failed
   // config: servers in Claude Desktop's mcpServers format, added or replacing those of the same name; throws a readable reason when it is not valid
   addMcpServers: (config: string) => Promise<McpConfigView>
@@ -328,6 +330,9 @@ export interface PanelData {
 export type CodingAgentView =
   | { kind: 'installed'; id: string; name: string; version: string; path: string; isAdded: boolean }
   | { kind: 'missing'; id: string; name: string }
+
+/** A cli tool tasks can run with run_command (ego lite's ego-browser…), whether this computer has it, and whether the user added it. */
+export type CliToolView = CodingAgentView
 
 /** The MCP servers of the config and how connecting to each went; why the config file could not be read, if it could not. */
 export interface McpConfigView {

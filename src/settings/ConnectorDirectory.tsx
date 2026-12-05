@@ -101,9 +101,10 @@ function Card({
   onPick: (connector: Connector) => void
 }) {
   const words = strings().connectors
-  const agent = connectors.agents?.find((one) => one.id === connector.id)
-  const isConnected = isAdded(connector, connectors.agents ?? [], connectors.mcp?.servers ?? [])
-  const isMissing = connector.kind === 'cli' && agent?.kind === 'missing'
+  const program =
+    connector.kind === 'mcp' ? undefined : connectors.programs(connector.kind)?.find((one) => one.id === connector.id)
+  const isConnected = isAdded(connector, connectors)
+  const isMissing = program?.kind === 'missing'
   return (
     <button
       type="button"

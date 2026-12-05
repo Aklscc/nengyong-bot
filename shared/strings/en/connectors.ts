@@ -16,11 +16,13 @@ export const connectors: Strings['connectors'] = {
       count > 2
         ? `This computer also has ${names} and ${count - 2} more coding agents.`
         : `This computer also has ${names}.`,
+    foundTool: (name) => `${name} is also on this computer.`,
     foundLook: 'Take a look',
     names: (names) => names.join(', '),
     connecting: 'Connecting to MCP servers…',
     brokenFile: (problem) => `The MCP config file cannot be read. Fix it before adding more: ${problem}`,
     cliHint: (version) => `${version} · Every bot's tasks can use it`,
+    cliToolHint: (version) => `${version} · Every bot's tasks can use it`,
     toolsHint: (count, bots) => `${plural(count, 'tool')} · Used by ${bots}`,
     noBot: 'no bot yet',
     needsLogin: 'Not logged in; bots cannot use it yet',
@@ -67,6 +69,7 @@ export const connectors: Strings['connectors'] = {
     localTip: 'This computer will run the command below, which needs Node.js:',
     tokenTip: "The token is kept in the MCP config (mcp.json) in the app's folder.",
     copy: 'Copy',
+    download: (name) => `Download ${name}`,
     alreadyAdded: 'Already added',
     manage: 'Manage',
     add: 'Add',
@@ -109,6 +112,7 @@ export const connectors: Strings['connectors'] = {
     one: (name) => `${name} is connected`,
     many: (count) => `${count} connectors added`,
     cli: "Every bot's tasks can now hand coding work to it.",
+    cliTool: "Every bot's tasks can use it now.",
     mcp: (tools, bots) =>
       `Found ${plural(tools, 'tool')}. ${bots} can use them now; for another bot to use them, tell the main bot.`,
     finish: 'Done',
@@ -175,6 +179,18 @@ export const connectors: Strings['connectors'] = {
         'Click buttons, fill in forms, turn pages',
         'Save screenshots to the library',
       ],
+    },
+    'ego-lite': {
+      description: 'Uses your everyday ego lite browser to open pages, click buttons and pull data for you',
+      can: [
+        'Open a task space in your ego lite, open pages and read what can be clicked on them',
+        'Click buttons, fill in forms, turn pages, on the sites you are already logged in to',
+        'Take screenshots, put the data on a page into the library',
+        'You can watch it work, and take over at a login or a CAPTCHA',
+      ],
+      tip: "Once added, every bot's tasks run ego-browser skill to read how to use it before any browser work, then work in a task space of your ego lite. Your own tabs are left alone, and you can watch what it does in ego lite at any time.",
+      installTip:
+        'ego-browser was not found on this computer. Download and install ego lite, open it and finish its first-run steps (they install the command), then click Check again.',
     },
     'chrome-devtools': {
       description: 'Connects to Chrome to look at pages, errors and performance',

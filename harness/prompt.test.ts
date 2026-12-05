@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { joinSections } from '../shared/debug'
 import type { MiniApp } from '../shared/miniApp'
 import type { SidebarState } from '../shared/sidebar'
+import { CLI_TOOLS } from './cliTools'
 import { systemSections, taskSystem, turnNote } from './prompt'
 import type { BotBrain, HarnessState, Task } from './types'
 import { dutyOf } from '../shared/duty'
@@ -176,12 +177,19 @@ it('tells the chat which coding agents its tasks can hand code work to, and says
 })
 
 it('tells a task to hand code work to a coding agent, on the model it was asked for, and to report the session it can continue', () => {
-  const system = taskSystem(state, bot, [], CLAUDE, undefined, undefined)
+  const system = taskSystem(state, bot, [], CLAUDE, [], undefined, undefined)
   expect(system).toContain('交给 run_coding_agent（能用的：Claude Code（claude））')
   expect(system).toContain('结论里写上 sessionId')
   expect(system).toContain('run_command 也不让它们干活')
   expect(system).toContain('填在 model、effort 里')
-  expect(taskSystem(state, bot, [], [], undefined, undefined)).not.toContain('run_coding_agent')
+  expect(taskSystem(state, bot, [], [], [], undefined, undefined)).not.toContain('run_coding_agent')
+})
+
+it('tells a task how to use the cli tools the user added, and nothing of them otherwise', () => {
+  const ego = CLI_TOOLS.find((tool) => tool.id === 'ego-lite')?.rule ?? ''
+  expect(ego).toContain('ego-browser skill')
+  expect(taskSystem(state, bot, [], [], [ego], undefined, undefined)).toContain(ego)
+  expect(taskSystem(state, bot, [], [], [], undefined, undefined)).not.toContain('ego-browser')
 })
 
 it('tells the chat its tasks can run commands, and that older memories saying otherwise are stale', () => {
@@ -197,7 +205,7 @@ it('tells the chat to start a task before saying it has, and never to promise wo
 })
 
 it('tells a task it cannot hand work to another bot, and to say in its result who should do what', () => {
-  expect(taskSystem(state, bot, [], [], undefined, undefined)).toContain('你不能再开任务、派活给别的 Bot')
+  expect(taskSystem(state, bot, [], [], [], undefined, undefined)).toContain('你不能再开任务、派活给别的 Bot')
 })
 
 it('tells the chat to pass on work a task result says another bot should do', () => {
@@ -230,13 +238,13 @@ it("lists the bot's mini apps in its chat prompt with their version and last cha
 })
 
 it("tells a task the time after everything else in its prompt, so a bot's tasks share the rest", () => {
-  const system = taskSystem(state, bot, [], [], undefined, undefined, new Date(10 * 60_000))
+  const system = taskSystem(state, bot, [], [], [], undefined, undefined, new Date(10 * 60_000))
   expect(system.endsWith('现在是 1970/1/1 08:10:00（Asia/Shanghai）。')).toBe(true)
   expect(system.indexOf('现在是')).toBe(system.lastIndexOf('现在是'))
 })
 
 it('tells a task changing a mini app where its current page and data are', () => {
-  const system = taskSystem(state, { ...bot, miniApps: [revenue] }, [], [], undefined, revenue)
+  const system = taskSystem(state, { ...bot, miniApps: [revenue] }, [], [], [], undefined, revenue)
   expect(system).toContain('## 这次要改的小程序\n\n- [a1] 收入汇总 v2：页面 apps/a1/v2.html，数据 apps/a1/data.json')
 })
 

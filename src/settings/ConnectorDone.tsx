@@ -16,9 +16,7 @@ export function ConnectorDone({
   onClose: () => void
 }) {
   const words = strings().connectors
-  const added = entriesOf(connectors.agents ?? [], connectors.mcp?.servers ?? []).filter((entry) =>
-    keys.includes(entry.key),
-  )
+  const added = entriesOf(connectors).filter((entry) => keys.includes(entry.key))
   const servers = added.flatMap((entry) => (entry.kind === 'mcp' ? [entry.server] : []))
   const tools = servers.reduce((sum, server) => sum + (server.kind === 'ready' ? server.tools.length : 0), 0)
   const bots = [...new Set(servers.flatMap((server) => server.bots))]
@@ -40,7 +38,9 @@ export function ConnectorDone({
         <p className="mt-1.5 max-w-[380px] text-sm text-balance text-muted">
           {first?.kind === 'cli'
             ? words.done.cli
-            : words.done.mcp(tools, bots.length > 0 ? words.page.names(bots) : words.page.noBot)}
+            : first?.kind === 'cliTool'
+              ? words.done.cliTool
+              : words.done.mcp(tools, bots.length > 0 ? words.page.names(bots) : words.page.noBot)}
         </p>
       </div>
       <footer className="flex justify-end border-t border-line px-5 py-3">

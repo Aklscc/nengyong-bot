@@ -60,6 +60,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## ego lite
+
+The ego lite mark in `src/settings/ConnectorLogo.tsx` is taken as is from ego lite's own site
+(https://lite.ego.app/favicon.svg). It is a trademark of its maker and is shown only to say which browser a connector
+connects to.
+
 ## Simple Icons
 
 The other connector marks in `src/settings/ConnectorLogo.tsx` (Canva, Notion, Linear, Playwright, Google Chrome, GitHub,

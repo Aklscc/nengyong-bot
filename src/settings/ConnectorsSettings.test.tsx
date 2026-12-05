@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
-import type { CodingAgentView, McpConfigView, McpServerView } from '../../shared/bridge'
+import type { CliToolView, CodingAgentView, McpConfigView, McpServerView } from '../../shared/bridge'
 import { ConnectorsSettings } from './ConnectorsSettings'
 
 afterEach(cleanup)
@@ -14,6 +14,14 @@ const CLAUDE: CodingAgentView = {
   path: '/usr/local/bin/claude',
   isAdded: false,
 }
+const EGO: CliToolView = {
+  kind: 'installed',
+  id: 'ego-lite',
+  name: 'ego lite',
+  version: '0.6.4.28',
+  path: '/Users/me/.local/bin/ego-browser',
+  isAdded: false,
+}
 const PLAYWRIGHT: McpServerView = {
   kind: 'ready',
   name: 'playwright',
@@ -24,10 +32,11 @@ const PLAYWRIGHT: McpServerView = {
 
 /** A main process kept in memory: `connect` decides how each added server turns out. */
 function fakeBridge(
-  start: { agents?: CodingAgentView[]; servers?: McpServerView[] },
+  start: { agents?: CodingAgentView[]; tools?: CliToolView[]; servers?: McpServerView[] },
   connect: (name: string) => McpServerView = (name) => ({ ...PLAYWRIGHT, name }),
 ) {
   let agents = start.agents ?? []
+  let tools = start.tools ?? []
   let servers = start.servers ?? []
   const view = async (): Promise<McpConfigView> => ({ problem: null, servers })
   const replace = (server: McpServerView) => {
@@ -38,6 +47,11 @@ function fakeBridge(
     setCodingAgentAdded: vi.fn(async (id: string, isAdded: boolean) => {
       agents = agents.map((agent) => (agent.id === id && agent.kind === 'installed' ? { ...agent, isAdded } : agent))
       return agents
+    }),
+    getCliTools: vi.fn(async () => tools),
+    setCliToolAdded: vi.fn(async (id: string, isAdded: boolean) => {
+      tools = tools.map((tool) => (tool.id === id && tool.kind === 'installed' ? { ...tool, isAdded } : tool))
+      return tools
     }),
     getMcpConfig: vi.fn(view),
     addMcpServers: vi.fn(async (config: string) => {
@@ -85,6 +99,38 @@ it('adds a coding agent found on this computer from the directory', async () => 
   expect(await within(dialog).findByText('Claude Code 连上了')).toBeInTheDocument()
   await userEvent.click(within(dialog).getByRole('button', { name: '完成' }))
   expect(await screen.findByRole('button', { name: '管理 Claude Code' })).toBeInTheDocument()
+})
+
+it('adds ego lite found on this computer from the browser connectors, and takes it out again', async () => {
+  const bridge = fakeBridge({ tools: [EGO] })
+  await renderPage(bridge)
+  await userEvent.click(screen.getByRole('button', { name: '看看' }))
+  const dialog = await screen.findByRole('dialog', { name: '添加连接器' })
+  expect(within(dialog).getByRole('button', { name: '浏览器' })).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(within(dialog).getByRole('button', { name: /ego lite/ }))
+  expect(await within(dialog).findByText('/Users/me/.local/bin/ego-browser')).toBeInTheDocument()
+  await userEvent.click(within(dialog).getByRole('button', { name: '添加' }))
+  expect(bridge.setCliToolAdded).toHaveBeenCalledWith('ego-lite', true)
+  expect(await within(dialog).findByText('所有 Bot 的后台任务都能用它了。')).toBeInTheDocument()
+  await userEvent.click(within(dialog).getByRole('button', { name: '完成' }))
+  await userEvent.click(await screen.findByRole('button', { name: '管理 ego lite' }))
+  const manage = await screen.findByRole('dialog', { name: 'ego lite' })
+  await userEvent.click(within(manage).getByRole('button', { name: '移除' }))
+  await userEvent.click(
+    within(await screen.findByRole('dialog', { name: '移除「ego lite」？' })).getByRole('button', { name: '移除' }),
+  )
+  expect(bridge.setCliToolAdded).toHaveBeenCalledWith('ego-lite', false)
+})
+
+it('points at the download of ego lite while this computer does not have it', async () => {
+  await renderPage(fakeBridge({ tools: [{ kind: 'missing', id: 'ego-lite', name: 'ego lite' }] }))
+  const dialog = await openDirectory()
+  await userEvent.click(within(dialog).getByRole('button', { name: /ego lite/ }))
+  expect(await within(dialog).findByRole('link', { name: '下载 ego lite' })).toHaveAttribute(
+    'href',
+    'https://lite.ego.app',
+  )
+  expect(within(dialog).getByRole('button', { name: '重新检测' })).toBeInTheDocument()
 })
 
 it('logs in to a connector that asks for it right after adding it', async () => {

@@ -292,6 +292,7 @@ export function taskSystem(
   bot: BotBrain,
   mcpServers: string[],
   codingAgents: CodingAgentName[],
+  cliToolRules: string[], // how to use each cli tool the user added
   flow: Flow | undefined, // the flow the task follows
   miniApp: MiniApp | undefined, // the mini app the task changes
   now = new Date(),
@@ -329,6 +330,7 @@ export function taskSystem(
           : []),
         ...WORK_RULES,
         ...(codingAgents.length ? [codingAgentTaskRule(codingAgents)] : []),
+        ...cliToolRules,
         ...MINI_APP_RULES,
         ...baseRules(),
       ].join('\n'),

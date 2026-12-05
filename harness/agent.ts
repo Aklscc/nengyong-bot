@@ -17,6 +17,7 @@ import { describeError, NoKeyError } from './describeError'
 import { answerDutyOffer, setReview } from './duty'
 import { dutyTools } from './dutyTools'
 import { historyTools } from './historyTools'
+import type { CliTools } from './cliTools'
 import type { CodingAgents } from './codingAgents'
 import type { Mcp } from './mcp'
 import { mcpChatTools } from './mcpTools'
@@ -48,6 +49,7 @@ interface HarnessOptions {
   windowTokensOf: (model: string) => number
   mcp: Mcp
   codingAgents: CodingAgents
+  cliTools: CliTools
   skills: Skills
   emit: (e: HarnessEvent) => void
   limits: () => Limits // read at the start of every turn and task: a change applies from the next one

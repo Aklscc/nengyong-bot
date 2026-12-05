@@ -6,6 +6,7 @@ interface ConnectorWords {
   can?: string[]
   tip?: string
   tokenLabel?: string // what the token a token connector takes is called
+  installTip?: string // what to do when a program is not on this computer, if not what every coding agent needs
 }
 
 const items: Record<ConnectorId, ConnectorWords> = {
@@ -39,6 +40,18 @@ const items: Record<ConnectorId, ConnectorWords> = {
     description: '开一个浏览器，替你点网页、填表、截图',
     can: ['打开网页，读出上面能点的东西', '点按钮、填表、翻页', '截图放进资料库'],
   },
+  'ego-lite': {
+    description: '用你日常的 ego lite 浏览器，替你开网页、点按钮、取数据',
+    can: [
+      '在你的 ego lite 里开一个任务空间，打开网页、读出上面能点的东西',
+      '点按钮、填表、翻页，用你已经登录的网站',
+      '截图，把页面上的数据整理进资料库',
+      '你能在旁边看着，卡在登录或验证码时接手',
+    ],
+    tip: '加上以后，所有 Bot 的后台任务遇到浏览器的活，会先跑 ego-browser skill 读用法，再在你的 ego lite 里开一个任务空间去做。你的标签页不受影响，随时能在 ego lite 里看它在干什么。',
+    installTip:
+      '还没在这台电脑上找到 ego-browser。先下载安装 ego lite，打开它走完首次引导（引导会装好这条命令），再点「重新检测」。',
+  },
   'chrome-devtools': {
     description: '连上 Chrome 看网页、查报错、测性能',
     can: ['在 Chrome 里打开页面、截图', '看控制台报错和网络请求', '录一段性能数据并分析'],
@@ -71,11 +84,13 @@ export const connectors = {
     emptyText: '把编程交给 Claude Code，读 Figma 的设计稿，在浏览器里替你点网页……连上什么，Bot 就能多做什么。',
     found: (names: string, count: number) =>
       count > 2 ? `这台电脑上还装了 ${names} 等 ${count} 个编程 Agent。` : `这台电脑上还装了 ${names}。`,
+    foundTool: (name: string) => `这台电脑上还装了 ${name}。`,
     foundLook: '看看',
     names: (names: string[]) => names.join('、'),
     connecting: '正在连接 MCP 服务…',
     brokenFile: (problem: string) => `MCP 配置文件读不出来，先修好它再添加：${problem}`,
     cliHint: (version: string) => `${version} · 所有 Bot 的后台任务都能用`,
+    cliToolHint: (version: string) => `${version} · 所有 Bot 的后台任务都能用它`,
     toolsHint: (count: number, bots: string) => `${count} 个工具 · ${bots}在用`,
     noBot: '还没有 Bot',
     needsLogin: '还没登录，Bot 暂时用不了它',
@@ -114,6 +129,7 @@ export const connectors = {
     localTip: '会在这台电脑上运行下面这条命令，要先装好 Node.js：',
     tokenTip: '令牌存在应用目录的 MCP 配置（mcp.json）里。',
     copy: '复制',
+    download: (name: string) => `下载 ${name}`,
     alreadyAdded: '已经加上了',
     manage: '管理',
     add: '添加',
@@ -154,6 +170,7 @@ export const connectors = {
     one: (name: string) => `${name} 连上了`,
     many: (count: number) => `加上了 ${count} 个连接器`,
     cli: '所有 Bot 的后台任务都能把编程的活交给它了。',
+    cliTool: '所有 Bot 的后台任务都能用它了。',
     mcp: (tools: number, bots: string) => `找到 ${tools} 个工具。${bots}现在就能用；别的 Bot 要用，跟主 Bot 说一声。`,
     finish: '完成',
   },

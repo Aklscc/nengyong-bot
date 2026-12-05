@@ -2,6 +2,7 @@ import { type HarnessEvent, isUnfinished, type TaskView } from '../shared/bridge
 import type { Limits } from '../shared/limits'
 import { strings } from '../shared/strings'
 import { newId } from '../shared/newId'
+import type { CliTools } from './cliTools'
 import type { CodingAgents } from './codingAgents'
 import { codingAgentTools } from './codingAgentTools'
 import { describeError, NoKeyError } from './describeError'
@@ -33,6 +34,7 @@ interface TaskRunnerOptions {
   searchKey: () => string | null
   mcp: Mcp
   codingAgents: CodingAgents
+  cliTools: CliTools
   skills: Skills
   emit: (event: HarnessEvent) => void
   deliver: (botId: string, input: EntryInput) => void
@@ -164,6 +166,7 @@ export function createTaskRunner(options: TaskRunnerOptions) {
     const mcp = await options.mcp.toolbox(serversOf(bot, options.mcp.configured()))
     const onStatus = (text: string) => updateRunning(task.id, { statusText: text })
     const codingAgents = await options.codingAgents.found()
+    const cliToolRules = await options.cliTools.rules()
     const [first] = store.range(task.id, 1, 1)
     const brief = first?.kind === 'from-bot' ? first.text : ''
     const from =
@@ -181,6 +184,7 @@ export function createTaskRunner(options: TaskRunnerOptions) {
         bot,
         mcp.servers,
         codingAgents,
+        cliToolRules,
         bot.flows.find((flow) => flow.id === task.flowId),
         bot.miniApps.find((app) => app.id === task.miniAppId),
       ),

@@ -1,6 +1,6 @@
 import { AnimatePresence } from 'motion/react'
 import { type ReactNode, useState } from 'react'
-import type { ConnectorCategory, ConnectorKind } from '../../shared/connectors'
+import { type ConnectorCategory, type ConnectorTag, tagOf } from '../../shared/connectors'
 import { strings } from '../../shared/strings'
 import { ipcErrorMessage } from '../ipcErrorMessage'
 import { Button, PrimaryButton } from '../ui/Button'
@@ -8,7 +8,7 @@ import { Icon } from '../ui/Icon'
 import { Segmented } from '../ui/Segmented'
 import { AddConnectorDialog, type Opening } from './AddConnectorDialog'
 import { ConnectorLogo } from './ConnectorLogo'
-import { type ConnectorEntry, entriesOf, foundAgents, statusOf } from './connectorEntries'
+import { type ConnectorEntry, connectorOf, entriesOf, foundPrograms, statusOf } from './connectorEntries'
 import { KindTag } from './KindTag'
 import { ManageConnectorDialog } from './ManageConnectorDialog'
 import { SettingsPage } from './SettingsSection'
@@ -24,12 +24,13 @@ export function ConnectorsSettings({ bridge }: { bridge: Bridge }) {
   const words = strings().connectors.page
   const connectors = useConnectors(bridge)
   const [open, setOpen] = useState<Open | null>(null)
-  const [tab, setTab] = useState<ConnectorKind | 'all'>('all')
+  const [tab, setTab] = useState<ConnectorTag | 'all'>('all')
   const [fixing, setFixing] = useState<string | null>(null) // the key of the row whose login or reconnect is running
   const [failure, setFailure] = useState('')
 
-  const entries = entriesOf(connectors.agents ?? [], connectors.mcp?.servers ?? [])
-  const found = foundAgents(connectors.agents ?? [])
+  const entries = entriesOf(connectors)
+  const found = foundPrograms(connectors.agents)
+  const [foundTool] = foundPrograms(connectors.tools)
   const managed = open?.kind === 'manage' ? entries.find((entry) => entry.key === open.key) : undefined
   const openAdd = (category: ConnectorCategory | 'all' = 'all') =>
     setOpen({ kind: 'add', opening: { kind: 'directory', category } })
@@ -50,13 +51,29 @@ export function ConnectorsSettings({ bridge }: { bridge: Bridge }) {
     setFixing(null)
   }
 
-  const foundLine = found.length > 0 && (
-    <p className="mt-3 px-1 text-sm text-muted">
-      {words.found(words.names(found.slice(0, 2).map((agent) => agent.name)), found.length)}{' '}
-      <button type="button" onClick={() => openAdd('code')} className="rounded-sm text-ink underline">
-        {words.foundLook}
-      </button>
-    </p>
+  const foundLine = (
+    <>
+      {found.length > 0 && (
+        <p className="mt-3 px-1 text-sm text-muted">
+          {words.found(words.names(found.slice(0, 2).map((agent) => agent.name)), found.length)}{' '}
+          <button type="button" onClick={() => openAdd('code')} className="rounded-sm text-ink underline">
+            {words.foundLook}
+          </button>
+        </p>
+      )}
+      {foundTool && (
+        <p className="mt-3 px-1 text-sm text-muted">
+          {words.foundTool(foundTool.name)}{' '}
+          <button
+            type="button"
+            onClick={() => openAdd(connectorOf(foundTool.id)?.category)}
+            className="rounded-sm text-ink underline"
+          >
+            {words.foundLook}
+          </button>
+        </p>
+      )}
+    </>
   )
   const problem = connectors.failure ?? (connectors.mcp?.problem ? words.brokenFile(connectors.mcp.problem) : failure)
 
@@ -67,7 +84,7 @@ export function ConnectorsSettings({ bridge }: { bridge: Bridge }) {
           {problem}
         </p>
       )}
-      {connectors.agents !== null && connectors.mcp !== null && entries.length === 0 ? (
+      {connectors.agents !== null && connectors.tools !== null && connectors.mcp !== null && entries.length === 0 ? (
         <Empty onAdd={() => openAdd()} onAddMcp={openCustom}>
           {foundLine}
         </Empty>
@@ -80,7 +97,7 @@ export function ConnectorsSettings({ bridge }: { bridge: Bridge }) {
           {entries.length > 0 && (
             <div className="divide-y divide-line rounded-xl border border-line bg-surface">
               {entries
-                .filter((entry) => tab === 'all' || entry.kind === tab)
+                .filter((entry) => tab === 'all' || tagOf(entry.kind) === tab)
                 .map((entry) => (
                   <ConnectorRow
                     key={entry.key}
@@ -117,11 +134,11 @@ function KindFilter({
   onChange,
 }: {
   entries: ConnectorEntry[]
-  tab: ConnectorKind | 'all'
-  onChange: (tab: ConnectorKind | 'all') => void
+  tab: ConnectorTag | 'all'
+  onChange: (tab: ConnectorTag | 'all') => void
 }) {
   const words = strings().connectors
-  const countOf = (kind: ConnectorKind) => entries.filter((entry) => entry.kind === kind).length
+  const countOf = (tag: ConnectorTag) => entries.filter((entry) => tagOf(entry.kind) === tag).length
   const kinds = (['cli', 'mcp'] as const).filter((kind) => countOf(kind) > 0)
   if (kinds.length < 2) return <h3 className="text-sm text-muted">{words.page.added(entries.length)}</h3>
   return (
@@ -194,7 +211,10 @@ function ConnectorRow({
 
 function hintOf(entry: ConnectorEntry): string {
   const words = strings().connectors.page
-  if (entry.kind === 'cli') return words.cliHint(entry.agent.version || entry.agent.path)
+  if (entry.kind !== 'mcp') {
+    const version = entry.program.version || entry.program.path
+    return entry.kind === 'cli' ? words.cliHint(version) : words.cliToolHint(version)
+  }
   const { server } = entry
   switch (server.kind) {
     case 'ready':

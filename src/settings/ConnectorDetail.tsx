@@ -32,8 +32,9 @@ type Busy = { kind: 'working'; text: string } | { kind: 'loggingIn'; text: strin
 export function ConnectorDetail({ connectors, connector, onBack, onManage, onDone, onClose }: Props) {
   const words = strings().connectors.detail
   const item = strings().connectors.items[connector.id]
-  const agent = connectors.agents?.find((one) => one.id === connector.id)
-  const how = connector.kind === 'cli' ? (agent?.kind === 'installed' ? 'installed' : 'missing') : connector.how.kind
+  const program =
+    connector.kind === 'mcp' ? undefined : connectors.programs(connector.kind)?.find((one) => one.id === connector.id)
+  const how = connector.kind === 'mcp' ? connector.how.kind : program?.kind === 'installed' ? 'installed' : 'missing'
   const [token, setToken] = useState('')
   const [busy, setBusy] = useState<Busy | null>(null)
   const [error, setError] = useState('')
@@ -52,14 +53,14 @@ export function ConnectorDetail({ connectors, connector, onBack, onManage, onDon
   }
 
   const connect = () => {
-    if (connector.kind === 'cli')
+    if (connector.kind !== 'mcp')
       return how === 'installed'
         ? run(words.connecting, async () => {
-            await connectors.setAgentAdded(connector.id, true)
+            await connectors.setProgramAdded(connector.kind, connector.id, true)
             onDone([keyOf(connector)])
           })
         : run(words.checking, async () => {
-            const found = await connectors.lookForAgents()
+            const found = await connectors.lookFor(connector.kind)
             if (!found.some((one) => one.id === connector.id && one.kind === 'installed'))
               throw new Error(words.stillMissing(connector.name))
           })
@@ -85,7 +86,7 @@ export function ConnectorDetail({ connectors, connector, onBack, onManage, onDon
     app: words.viaApp(connector.name),
   }[how]
   // while connecting, a server is already in the config before its login: it is not added until that is through
-  const isConnected = busy === null && isAdded(connector, connectors.agents ?? [], connectors.mcp?.servers ?? [])
+  const isConnected = busy === null && isAdded(connector, connectors)
   const action = {
     installed: words.add,
     missing: words.recheck,
@@ -114,18 +115,28 @@ export function ConnectorDetail({ connectors, connector, onBack, onManage, onDon
         </ConnectorBlock>
         {!isConnected && (
           <ConnectorBlock title={words.how}>
-            {how === 'installed' && agent?.kind === 'installed' && (
+            {how === 'installed' && program?.kind === 'installed' && (
               <>
                 <Facts
                   facts={[
-                    [words.path, agent.path],
-                    [words.version, agent.version],
+                    [words.path, program.path],
+                    [words.version, program.version],
                   ]}
                 />
-                <Tip>{words.cliTip}</Tip>
+                <Tip>{item.tip ?? words.cliTip}</Tip>
               </>
             )}
-            {how === 'missing' && <Tip>{words.installTip}</Tip>}
+            {how === 'missing' && <Tip>{item.installTip ?? words.installTip}</Tip>}
+            {how === 'missing' && connector.kind === 'cliTool' && (
+              <a
+                href={connector.download}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2.5 inline-block text-sm text-accent hover:underline"
+              >
+                {words.download(connector.name)}
+              </a>
+            )}
             {how === 'login' && <Tip>{words.loginTip(connector.name)}</Tip>}
             {how === 'app' && <Tip>{item.tip}</Tip>}
             {how === 'local' && connector.kind === 'mcp' && connector.how.kind === 'local' && (

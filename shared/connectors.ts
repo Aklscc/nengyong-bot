@@ -2,8 +2,12 @@
 export type ConnectorCategory = 'code' | 'design' | 'docs' | 'web' | 'dev'
 export const CONNECTOR_CATEGORIES: ConnectorCategory[] = ['code', 'design', 'docs', 'web', 'dev']
 
-/** What a connector is: a coding agent CLI on this computer, or an MCP server. */
+/** What a connector is: a coding agent CLI on this computer, a cli tool tasks run with run_command, or an MCP server. */
 export type ConnectorKind = Connector['kind']
+
+/** The tag a connector shows: a coding agent and a cli tool are both a command-line program. */
+export type ConnectorTag = 'cli' | 'mcp'
+export const tagOf = (kind: ConnectorKind): ConnectorTag => (kind === 'mcp' ? 'mcp' : 'cli')
 
 /** How an MCP connector of the directory connects. */
 type McpHow =
@@ -13,6 +17,7 @@ type McpHow =
   | { kind: 'app'; url: string } // a server another app on this computer serves while it is open
 
 type CliId = 'claude' | 'codex' | 'gemini' | 'opencode' | 'kimi' | 'codebuddy' | 'pi' | 'omp' | 'agy'
+export type CliToolId = 'ego-lite'
 type McpId =
   | 'figma'
   | 'canva'
@@ -23,10 +28,13 @@ type McpId =
   | 'github'
   | 'supabase'
   | 'sentry'
-export type ConnectorId = CliId | McpId
+export type ConnectorId = CliId | CliToolId | McpId
 
-/** A connector of the built-in directory: a coding agent, or an MCP server configured under its id. */
-export type Connector = { kind: 'cli'; id: CliId; category: 'code'; name: string } | McpConnector
+/** A connector of the built-in directory: a coding agent, a cli tool (`CLI_TOOLS`), or an MCP server configured under its id. */
+export type Connector =
+  | { kind: 'cli'; id: CliId; category: 'code'; name: string }
+  | { kind: 'cliTool'; id: CliToolId; category: ConnectorCategory; name: string; download: string }
+  | McpConnector
 interface McpConnector {
   kind: 'mcp'
   id: McpId
@@ -75,6 +83,13 @@ export const CONNECTORS: Connector[] = [
     category: 'docs',
     name: 'Linear',
     how: { kind: 'login', url: 'https://mcp.linear.app/mcp' },
+  },
+  {
+    id: 'ego-lite',
+    kind: 'cliTool',
+    category: 'web',
+    name: 'ego lite',
+    download: 'https://lite.ego.app',
   },
   {
     id: 'playwright',

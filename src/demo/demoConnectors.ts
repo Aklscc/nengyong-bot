@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { secretary } from '../../shared/bot'
-import type { CodingAgentView, McpServerView, NengyongBotBridge } from '../../shared/bridge'
+import type { CliToolView, CodingAgentView, McpServerView, NengyongBotBridge } from '../../shared/bridge'
 import { strings } from '../../shared/strings'
 
 const LOGIN_MS = 1500
@@ -15,6 +15,8 @@ type ConnectorMethods = Pick<
   NengyongBotBridge,
   | 'getCodingAgents'
   | 'setCodingAgentAdded'
+  | 'getCliTools'
+  | 'setCliToolAdded'
   | 'getMcpConfig'
   | 'addMcpServers'
   | 'removeMcpServer'
@@ -32,6 +34,16 @@ export function demoConnectors(): ConnectorMethods {
     installed('kimi', 'Kimi Code', '2.5.2', false),
     { kind: 'missing', id: 'gemini', name: 'Gemini CLI' },
   ]
+  let tools: CliToolView[] = [
+    {
+      kind: 'installed',
+      id: 'ego-lite',
+      name: 'ego lite',
+      version: '0.6.4.28',
+      path: '~/.local/bin/ego-browser',
+      isAdded: false,
+    },
+  ]
   let servers: McpServerView[] = [
     ready('playwright', { command: 'npx', args: ['-y', '@playwright/mcp@latest'] }),
     { kind: 'needsLogin', name: 'notion', config: show({ url: 'https://mcp.notion.com/mcp' }), bots: mainBot() },
@@ -47,6 +59,11 @@ export function demoConnectors(): ConnectorMethods {
     async setCodingAgentAdded(id, isAdded) {
       agents = agents.map((agent) => (agent.id === id && agent.kind === 'installed' ? { ...agent, isAdded } : agent))
       return agents
+    },
+    getCliTools: async () => tools,
+    async setCliToolAdded(id, isAdded) {
+      tools = tools.map((tool) => (tool.id === id && tool.kind === 'installed' ? { ...tool, isAdded } : tool))
+      return tools
     },
     getMcpConfig: view,
     async addMcpServers(config) {

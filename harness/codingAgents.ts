@@ -165,7 +165,7 @@ async function findAll(): Promise<Found[]> {
   })
 }
 
-function findBinary(name: string, searchPath: string): string | undefined {
+export function findBinary(name: string, searchPath: string): string | undefined {
   const extensions = IS_WINDOWS ? ['.exe', '.cmd', '.bat'] : ['']
   for (const dir of searchPath.split(path.delimiter).filter(Boolean))
     for (const extension of extensions) {
@@ -184,7 +184,7 @@ function isExecutable(file: string): boolean {
   }
 }
 
-async function versionOf(file: string, env: NodeJS.ProcessEnv): Promise<string> {
+export async function versionOf(file: string, env: NodeJS.ProcessEnv): Promise<string> {
   try {
     const launch = launchOf(file, ['--version'])
     const { stdout } = await promisify(execFile)(launch.command, launch.args, {

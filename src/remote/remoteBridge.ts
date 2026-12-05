@@ -164,6 +164,8 @@ export function createRemoteBridge(): { bridge: NengyongBotBridge; connection: C
     getCodingAgents: desktopOnly,
     getMcpConfig: desktopOnly,
     setCodingAgentAdded: desktopOnly,
+    getCliTools: desktopOnly,
+    setCliToolAdded: desktopOnly,
     addMcpServers: desktopOnly,
     removeMcpServer: desktopOnly,
     reconnectMcpServer: desktopOnly,

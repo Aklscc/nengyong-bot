@@ -12,6 +12,7 @@ import {
   saveLibraryFile,
 } from '../harness/library'
 import { createLimits } from '../harness/limits'
+import { createCliTools } from '../harness/cliTools'
 import { createCodingAgents } from '../harness/codingAgents'
 import { createMcp, serversOf } from '../harness/mcp'
 import { createMcpAuth } from '../harness/mcpAuth'
@@ -83,6 +84,7 @@ export function createHandlers({ home, dataDir, store, emit, window, onLanguageC
   const mcp = createMcp(home, limits.get, mcpAuth)
   // a roster means the app was used before connectors: the coding agents it found then stay in use
   const codingAgents = createCodingAgents({ home, isExistingUser: store.get().roster.length > 0 })
+  const cliTools = createCliTools({ home })
   const withBots = async (view: ReturnType<typeof mcp.view>): Promise<McpConfigView> => {
     const { problem, servers } = await view
     const { roster, bots } = store.get()
@@ -117,6 +119,7 @@ export function createHandlers({ home, dataDir, store, emit, window, onLanguageC
     windowTokensOf: catalog.windowTokensOf,
     mcp,
     codingAgents,
+    cliTools,
     skills,
     emit: (event) => {
       emit(event)
@@ -262,6 +265,8 @@ export function createHandlers({ home, dataDir, store, emit, window, onLanguageC
     setSearchAccount: (accountId) => modelServices.setSearchAccount(accountId),
     getCodingAgents: () => codingAgents.view(),
     setCodingAgentAdded: (id, isAdded) => codingAgents.setAdded(id, isAdded),
+    getCliTools: () => cliTools.view(),
+    setCliToolAdded: (id, isAdded) => cliTools.setAdded(id, isAdded),
     getMcpConfig: () => withBots(mcp.view()),
     addMcpServers: (config) => withBots(mcp.add(config)),
     removeMcpServer: (name) => withBots(mcp.remove(name)),

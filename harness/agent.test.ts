@@ -7,6 +7,7 @@ import { APICallError, simulateReadableStream, type ToolSet, tool } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import { z } from 'zod'
 import { createHarness } from './agent'
+import type { CliTools } from './cliTools'
 import type { CodingAgents } from './codingAgents'
 import type { Mcp } from './mcp'
 import type { CodingAgentRun } from './runCodingAgent'
@@ -30,6 +31,7 @@ const NO_CODING_AGENTS: CodingAgents = {
   found: async () => [],
   run: async () => ({ text: '', sessionId: null }),
 }
+const NO_CLI_TOOLS: CliTools = { rules: async () => [] }
 
 /** One model step: optional text, then optional tool calls. */
 function step(text?: string, calls: { name: string; input: object }[] = []) {
@@ -86,6 +88,7 @@ function setup(
     windowTokensOf: () => 1_000_000,
     mcp,
     codingAgents,
+    cliTools: NO_CLI_TOOLS,
     emit: (e) => events.push(e),
     limits: () => ({ ...DEFAULT_LIMITS, ...limits() }),
   })
@@ -500,6 +503,7 @@ describe('harness turn', () => {
       windowTokensOf: () => 1_000_000,
       mcp: NO_MCP,
       codingAgents: NO_CODING_AGENTS,
+      cliTools: NO_CLI_TOOLS,
       emit: (e) => events.push(e),
       limits: () => DEFAULT_LIMITS,
     })
@@ -1624,6 +1628,7 @@ describe('background tasks', () => {
       windowTokensOf: () => 1_000_000,
       mcp: NO_MCP,
       codingAgents: NO_CODING_AGENTS,
+      cliTools: NO_CLI_TOOLS,
       emit: (e) => events.push(e),
       limits: () => DEFAULT_LIMITS,
     })

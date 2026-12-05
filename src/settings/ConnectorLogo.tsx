@@ -47,7 +47,7 @@ const CODING_AGENTS_WITHOUT_LOGO = ['pi', 'omp']
 type Marked = Exclude<ConnectorId, 'pi' | 'omp'>
 const isMarked = (id: string): id is Marked => Object.hasOwn(MARKS, id)
 
-// LobeHub Icons (MIT) for the coding agents and Figma, Simple Icons (CC0) for the rest, see THIRD_PARTY_NOTICES.md; each is its maker's trademark
+// LobeHub Icons (MIT) for the coding agents and Figma, ego lite's from its site, Simple Icons (CC0) for the rest, see THIRD_PARTY_NOTICES.md; each is its maker's trademark
 const MARKS: Record<Marked, (gradientId: string) => ReactNode> = {
   claude: () => (
     <path
@@ -159,6 +159,15 @@ const MARKS: Record<Marked, (gradientId: string) => ReactNode> = {
     <path
       d="M12 0C8.21 0 4.831 1.757 2.632 4.501l3.953 6.848A5.454 5.454 0 0 1 12 6.545h10.691A12 12 0 0 0 12 0zM1.931 5.47A11.943 11.943 0 0 0 0 12c0 6.012 4.42 10.991 10.189 11.864l3.953-6.847a5.45 5.45 0 0 1-6.865-2.29zm13.342 2.166a5.446 5.446 0 0 1 1.45 7.09l.002.001h-.002l-5.344 9.257c.206.01.413.016.621.016 6.627 0 12-5.373 12-12 0-1.54-.29-3.011-.818-4.364zM12 16.364a4.364 4.364 0 1 1 0-8.728 4.364 4.364 0 0 1 0 8.728Z"
       fill="#4285F4"
+    />
+  ),
+  // ego lite's own mark, from https://lite.ego.app/favicon.svg (16 units, scaled to 24): brand blue, a light blue in dark mode
+  'ego-lite': () => (
+    <path
+      transform="scale(1.5)"
+      fillRule="nonzero"
+      d="M10.0834 3C11.418 3 12.5 5.20414 12.5 7.92309C12.5 10.642 11.418 12.8462 10.0834 12.8462C9.36914 12.8462 8.72734 12.215 8.28492 11.2116C7.41534 12.215 6.15378 12.8462 4.74999 12.8462C2.12664 12.8461 3.64125e-06 10.642 0 7.92309C0 5.20415 2.12664 3 4.74999 3C6.15378 3 7.41534 3.63115 8.28492 4.63459C8.72734 3.63116 9.36914 3 10.0834 3ZM14.75 3C15.4404 3 16 5.20414 16 7.92309C16 10.642 15.4404 12.8462 14.75 12.8462C14.0596 12.8461 13.5 10.642 13.5 7.92309C13.5 5.20415 14.0596 3.00001 14.75 3ZM8.28498 4.63459C7.90062 5.50635 7.66674 6.65908 7.66674 7.92309C7.66674 9.18709 7.90062 10.3398 8.28498 11.2116C9.04043 10.3398 9.50004 9.18708 9.50005 7.92309C9.50005 6.65909 9.04043 5.50635 8.28498 4.63459Z"
+      style={{ fill: 'light-dark(#204493, #cfe2ff)' }}
     />
   ),
   github: () => (

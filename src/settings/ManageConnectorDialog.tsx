@@ -8,7 +8,7 @@ import { Dialog } from '../ui/Dialog'
 import { Abilities } from './Abilities'
 import { ConnectorBlock } from './ConnectorBlock'
 import { ConnectorLogo } from './ConnectorLogo'
-import { type ConnectorEntry, statusOf } from './connectorEntries'
+import { type ConnectorEntry, connectorOf, statusOf } from './connectorEntries'
 import { Facts } from './Facts'
 import { McpTools } from './McpTools'
 import { SheetHeader } from './SheetHeader'
@@ -42,7 +42,9 @@ export function ManageConnectorDialog({ connectors, entry, onClose }: Props) {
   }
   const remove = () =>
     run('removing', () =>
-      entry.kind === 'cli' ? connectors.setAgentAdded(entry.id, false) : connectors.removeServer(entry.id),
+      entry.kind === 'mcp'
+        ? connectors.removeServer(entry.id)
+        : connectors.setProgramAdded(entry.kind, entry.id, false),
     )
   const fix = () =>
     run('fixing', () =>
@@ -68,10 +70,10 @@ export function ManageConnectorDialog({ connectors, entry, onClose }: Props) {
         {statusLine(entry)}
       </p>
       <div className="max-h-[min(460px,60vh)] overflow-y-auto px-5 pb-5">
-        {entry.kind === 'cli' ? (
+        {entry.kind !== 'mcp' ? (
           <>
             <ConnectorBlock title={words.can}>
-              <Abilities lines={strings().connectors.cliCan} />
+              <Abilities lines={canOf(entry.id)} />
             </ConnectorBlock>
             <ConnectorBlock title={words.who}>
               <p className="text-sm">{words.allBots}</p>
@@ -79,8 +81,8 @@ export function ManageConnectorDialog({ connectors, entry, onClose }: Props) {
             <ConnectorBlock title={words.how}>
               <Facts
                 facts={[
-                  [strings().connectors.detail.path, entry.agent.path],
-                  [strings().connectors.detail.version, entry.agent.version],
+                  [strings().connectors.detail.path, entry.program.path],
+                  [strings().connectors.detail.version, entry.program.version],
                 ]}
               />
             </ConnectorBlock>
@@ -161,7 +163,7 @@ export function ManageConnectorDialog({ connectors, entry, onClose }: Props) {
 
 function statusLine(entry: ConnectorEntry): string {
   const words = strings().connectors
-  if (entry.kind === 'cli') return entry.agent.version || entry.agent.path
+  if (entry.kind !== 'mcp') return entry.program.version || entry.program.path
   switch (entry.server.kind) {
     case 'ready':
       return words.manage.ready
@@ -172,4 +174,10 @@ function statusLine(entry: ConnectorEntry): string {
     default:
       return entry.server satisfies never
   }
+}
+
+/** What a program of the directory lets bots do: its own lines, or what every coding agent does. */
+function canOf(id: string): string[] {
+  const known = connectorOf(id)
+  return (known && strings().connectors.items[known.id].can) ?? strings().connectors.cliCan
 }
