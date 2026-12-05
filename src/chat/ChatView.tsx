@@ -265,6 +265,9 @@ export function ChatView({
         <Composer
           key={`${bot.id}:${draft.fills}`}
           initialDraft={draft.text}
+          history={messages.flatMap((message) =>
+            (message.kind === 'user' || message.kind === 'queued') && message.text.trim() ? [message.text] : [],
+          )}
           placeholder={draft.quote ? words.replyPlaceholder : words.messagePlaceholder(bot.name)}
           quote={draft.quote ? plainText(draft.quote.text) : undefined}
           viewing={viewing && <ViewingMiniApp app={viewing} />}

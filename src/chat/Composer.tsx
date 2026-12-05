@@ -31,6 +31,7 @@ import { strings } from '../../shared/strings'
 interface Props {
   placeholder: string
   initialDraft?: string // what this bot's box held when it was left, or a suggestion put in it; either takes the focus
+  history: string[]
   quote?: string // the message being replied to, as plain text
   viewing?: ReactNode // what the user has open beside the chat while writing: a mini app of this bot
   inputRef: RefObject<HTMLDivElement | null>
@@ -62,10 +63,17 @@ interface PlacedMention {
   bot: Bot
 }
 
+interface HistoryNavigation {
+  texts: string[]
+  index: number
+  draft: string
+}
+
 /** The message box: Enter (or ⌘↵, by choice) sends, the other keys start a new line; files come from the picker or a paste; @ picks a bot, which sits in the text as a chip. */
 export function Composer({
   placeholder,
   initialDraft = '',
+  history,
   quote,
   viewing,
   inputRef,
@@ -84,6 +92,7 @@ export function Composer({
 }: Props) {
   const words = strings().chat.composer
   const [draft, setDraft] = useState(initialDraft)
+  const [navigation, setNavigation] = useState<HistoryNavigation | null>(null)
   const [mention, setMention] = useState<TypedMention | null>(null) // null: no @ before the caret, or the menu was dismissed
   const [activeIndex, setActiveIndex] = useState(0)
   const [initial] = useState(() => draftNodes(initialDraft, sidebar.bots))
@@ -118,6 +127,7 @@ export function Composer({
     onDraftChange(text)
     setMention(typedMention(editor))
     setActiveIndex(0)
+    setNavigation(null)
   }
 
   const submit = (event: FormEvent) => {
@@ -128,6 +138,7 @@ export function Composer({
     setMention(null)
     setPlaced([])
     setSelected([])
+    setNavigation(null)
   }
 
   const pick = (candidate: MentionCandidate) => {
@@ -174,6 +185,39 @@ export function Composer({
         return false
     }
     event.preventDefault()
+    return true
+  }
+
+  const recall = (event: KeyboardEvent<HTMLDivElement>): boolean => {
+    if (
+      (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') ||
+      event.nativeEvent.isComposing ||
+      event.shiftKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      mention
+    )
+      return false
+    const isPrevious = event.key === 'ArrowUp'
+    if (!atHistoryBoundary(event.currentTarget, draft, isPrevious, navigation !== null)) return false
+    if (!navigation && (!isPrevious || history.length === 0)) return false
+    const texts = navigation?.texts ?? history
+    const index = (navigation?.index ?? texts.length) + (isPrevious ? -1 : 1)
+    event.preventDefault()
+    if (index < 0) return true
+    const savedDraft = navigation?.draft ?? draft
+    const text = index >= texts.length ? savedDraft : texts[index]
+    const restored = draftNodes(text, sidebar.bots)
+    event.currentTarget.replaceChildren(...restored.nodes)
+    setPlaced(restored.placed)
+    setSelected([])
+    setDraft(text)
+    onDraftChange(text)
+    setMention(null)
+    setActiveIndex(0)
+    setNavigation(index >= texts.length ? null : { texts, index, draft: savedDraft })
+    document.getSelection()?.collapse(event.currentTarget, isPrevious ? 0 : event.currentTarget.childNodes.length)
     return true
   }
 
@@ -259,6 +303,7 @@ export function Composer({
           onBlur={() => setMention(null)}
           onKeyDown={(event) => {
             if (steerMenu(event)) return
+            if (recall(event)) return
             if (isFormatShortcut(event)) return event.preventDefault()
             if (!isSendKey(event, sendKey)) return
             event.preventDefault()
@@ -304,6 +349,21 @@ export function Composer({
       />
     </form>
   )
+}
+
+function atHistoryBoundary(editor: HTMLElement, text: string, isPrevious: boolean, isBrowsing: boolean): boolean {
+  const selection = document.getSelection()
+  if (!selection?.isCollapsed || !selection.anchorNode || !editor.contains(selection.anchorNode)) return false
+  const style = window.getComputedStyle(editor)
+  const singleLineHeight = Math.ceil(
+    Number.parseFloat(style.lineHeight) + Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom),
+  )
+  if (isBrowsing && !text.includes('\n') && (editor.scrollHeight === 0 || editor.scrollHeight <= singleLineHeight))
+    return true
+  const edge = selection.getRangeAt(0).cloneRange()
+  if (isPrevious) edge.setStart(editor, 0)
+  else edge.setEnd(editor, editor.childNodes.length)
+  return edge.toString() === ''
 }
 
 function typedMention(editor: HTMLElement): TypedMention | null {
