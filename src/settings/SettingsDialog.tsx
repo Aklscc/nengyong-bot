@@ -13,7 +13,7 @@ import appIcon from '../appIcon.webp'
 import { ReleaseNotes } from './ReleaseNotes'
 import { RELEASES } from './releases'
 import { ConnectorsSettings } from './ConnectorsSettings'
-import type { UpdateProps } from './UpdateCheckRow'
+import type { UpdateProps } from './UpdateCheck'
 import { UsageSettings } from './UsageSettings'
 import { strings } from '../../shared/strings'
 

@@ -851,7 +851,23 @@ describe('updates', () => {
     renderApp()
     await openReleaseNotes(user)
     await user.click(screen.getByRole('button', { name: '检查更新' }))
-    expect(await screen.findByText('已是最新版本 · 最新版是 1.0.0-beta.1（11月23日发布）')).toBeInTheDocument()
+    expect(await screen.findByText('已是最新版本')).toBeInTheDocument()
+  })
+
+  it('opens the current version on 更新记录 and folds the earlier ones', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await openReleaseNotes(user)
+    const [current, earlier] = RELEASES
+    const toggleOf = (version: string) =>
+      within(screen.getByRole('article', { name: version })).getAllByRole('button')[0]
+    expect(toggleOf(current.version)).toHaveAttribute('aria-expanded', 'true')
+    expect(toggleOf(earlier.version)).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(screen.getByRole('button', { name: '全部展开' }))
+    expect(toggleOf(earlier.version)).toHaveAttribute('aria-expanded', 'true')
+    await user.click(toggleOf(earlier.version))
+    expect(toggleOf(earlier.version)).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('says why a check the user asked for failed', async () => {
