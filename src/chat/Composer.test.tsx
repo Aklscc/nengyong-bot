@@ -10,6 +10,8 @@ afterEach(cleanup)
 
 // jsdom has no scrollIntoView; it lays nothing out, so there is nothing to scroll
 Element.prototype.scrollIntoView = () => {}
+// jsdom loads no Tailwind: the box needs its line height to tell one line from several
+document.head.insertAdjacentHTML('beforeend', '<style>[role="textbox"] { line-height: 24px }</style>')
 
 interface ComposerOptions {
   isReplying?: boolean
@@ -158,14 +160,12 @@ it('recalls older messages on Up and newer ones on Down without sending them', a
   expect(onSend).not.toHaveBeenCalled()
 })
 
-it('restores the unfinished draft after browsing back to the newest message', async () => {
-  const { user, input, onDraftChange } = renderComposer({ history: ['以前发过的'], initialDraft: '写到一半' })
+it('leaves a written draft alone on Up, even with the caret at its beginning', () => {
+  const { input, onDraftChange } = renderComposer({ history: ['以前发过的'], initialDraft: '写到一半' })
   document.getSelection()?.collapse(input, 0)
-  await user.keyboard('{arrowup}')
-  expect(input).toHaveTextContent('以前发过的')
-  await user.keyboard('{arrowdown}')
+  expect(fireEvent.keyDown(input, { key: 'ArrowUp' })).toBe(true)
   expect(input).toHaveTextContent('写到一半')
-  expect(onDraftChange).toHaveBeenLastCalledWith('写到一半')
+  expect(onDraftChange).not.toHaveBeenCalled()
 })
 
 it('leaves arrows alone while writing a draft away from its beginning', async () => {
@@ -181,7 +181,7 @@ it('leaves arrows alone while writing a draft away from its beginning', async ()
 it('lets a recalled message be edited and sent', async () => {
   const { user, input, onSend } = renderComposer({ history: ['历史消息'] })
   await user.click(input)
-  await user.keyboard('{arrowup}{end} 新补充{enter}')
+  await user.keyboard('{arrowup} 新补充{enter}')
   expect(onSend).toHaveBeenCalledWith('历史消息 新补充')
   expect(input).toBeEmptyDOMElement()
   await user.keyboard('{arrowdown}')

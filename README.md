@@ -80,7 +80,7 @@ The main bot is the chief of staff. Give it a job and it splits the work among t
 <summary>Details</summary>
 
 - Type `@` in the message box to pick a bot from a menu. It is sent as `@name` and the bots recognize it by name. Bots mentioned in a reply show as avatar plus name; click one to open it.
-- Press `↑` in an empty message box to recall this bot's previous user messages, and `↓` to move forward and restore your draft. With a draft, move the caret to its start before pressing `↑`; multiline history switches only at the start or end of the text. Only text is recalled, ready to edit and send; old attachments and quotes are not restored.
+- Press `↑` in an empty message box to recall this bot's previous user messages, and `↓` to move forward, back to the empty box. A repeated message comes back once, and multiline history switches only at the start or end of the text. Only text is recalled, ready to edit and send; old attachments and quotes are not restored.
 - Messages you send while a bot is replying are queued. When the turn ends, the bot reads them together and replies once.
 - Hover a message and click Reply to quote it. Press and hold a message to select several, then delete them, copy them or turn them into a share image.
 - The black pill at the top of the chat is the island. It shows the bot and its level, switches to the task while one runs, and changes shape briefly when a task ends, another bot replies, a bot levels up or learns a new flow.

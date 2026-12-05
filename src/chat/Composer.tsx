@@ -200,8 +200,9 @@ export function Composer({
     )
       return false
     const isPrevious = event.key === 'ArrowUp'
+    // only from an empty box: a written draft would be lost as soon as the recalled text is edited
+    if (!navigation && (!isPrevious || history.length === 0 || draft.trim() !== '')) return false
     if (!atHistoryBoundary(event.currentTarget, draft, isPrevious, navigation !== null)) return false
-    if (!navigation && (!isPrevious || history.length === 0)) return false
     const texts = navigation?.texts ?? history
     const index = (navigation?.index ?? texts.length) + (isPrevious ? -1 : 1)
     event.preventDefault()
@@ -217,7 +218,8 @@ export function Composer({
     setMention(null)
     setActiveIndex(0)
     setNavigation(index >= texts.length ? null : { texts, index, draft: savedDraft })
-    document.getSelection()?.collapse(event.currentTarget, isPrevious ? 0 : event.currentTarget.childNodes.length)
+    const isCaretAtStart = isPrevious && !isOneLine(event.currentTarget, text) // so the next Up goes on to older ones
+    document.getSelection()?.collapse(event.currentTarget, isCaretAtStart ? 0 : event.currentTarget.childNodes.length)
     return true
   }
 
@@ -354,16 +356,20 @@ export function Composer({
 function atHistoryBoundary(editor: HTMLElement, text: string, isPrevious: boolean, isBrowsing: boolean): boolean {
   const selection = document.getSelection()
   if (!selection?.isCollapsed || !selection.anchorNode || !editor.contains(selection.anchorNode)) return false
-  const style = window.getComputedStyle(editor)
-  const singleLineHeight = Math.ceil(
-    Number.parseFloat(style.lineHeight) + Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom),
-  )
-  if (isBrowsing && !text.includes('\n') && (editor.scrollHeight === 0 || editor.scrollHeight <= singleLineHeight))
-    return true
+  if (isBrowsing && isOneLine(editor, text)) return true
   const edge = selection.getRangeAt(0).cloneRange()
   if (isPrevious) edge.setStart(editor, 0)
   else edge.setEnd(editor, editor.childNodes.length)
   return edge.toString() === ''
+}
+
+/** Whether the box shows its text on one line: there Up and Down have no line to move the caret to. */
+function isOneLine(editor: HTMLElement, text: string): boolean {
+  const style = window.getComputedStyle(editor)
+  const lineHeight = Math.ceil(
+    Number.parseFloat(style.lineHeight) + Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom),
+  )
+  return !text.includes('\n') && editor.scrollHeight <= lineHeight
 }
 
 function typedMention(editor: HTMLElement): TypedMention | null {

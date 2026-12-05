@@ -11,6 +11,8 @@ import { createDrafts } from './drafts'
 import { createStreamedReplies } from './streamedReplies'
 
 afterEach(cleanup)
+// jsdom loads no Tailwind: the box needs its line height to tell one line from several
+document.head.insertAdjacentHTML('beforeend', '<style>[role="textbox"] { line-height: 24px }</style>')
 
 function renderChat(entries: Entry[], queued: string[] = []) {
   const drafts = createDrafts()
@@ -127,4 +129,33 @@ it('does not restore the old attachments and quote when a message is recalled an
   await user.click(screen.getByRole('textbox'))
   await user.keyboard('{arrowup}{enter}')
   expect(onSend).toHaveBeenCalledWith('以前的回答', [], null)
+})
+
+it('recalls a message sent several times in a row once', async () => {
+  const { user } = renderChat([
+    { kind: 'user', seq: 1, at: 1, text: '更早的' },
+    { kind: 'user', seq: 2, at: 2, text: '继续' },
+    { kind: 'user', seq: 3, at: 3, text: '继续' },
+  ])
+  const input = screen.getByRole('textbox')
+  await user.click(input)
+  await user.keyboard('{arrowup}{arrowup}')
+  expect(input).toHaveTextContent('更早的')
+})
+
+it('does not recall what a mini app sent for the user', async () => {
+  const { user } = renderChat([
+    { kind: 'user', seq: 1, at: 1, text: '自己写的' },
+    {
+      kind: 'user',
+      seq: 2,
+      at: 2,
+      text: '记录今天的训练',
+      miniApp: { id: 'app', name: '训练记录', version: 1, isSentByApp: true },
+    },
+  ])
+  const input = screen.getByRole('textbox')
+  await user.click(input)
+  await user.keyboard('{arrowup}')
+  expect(input).toHaveTextContent('自己写的')
 })
