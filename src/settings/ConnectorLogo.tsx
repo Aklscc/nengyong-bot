@@ -47,7 +47,7 @@ const CODING_AGENTS_WITHOUT_LOGO = ['pi', 'omp']
 type Marked = Exclude<ConnectorId, 'pi' | 'omp'>
 const isMarked = (id: string): id is Marked => Object.hasOwn(MARKS, id)
 
-// LobeHub Icons (MIT) for the coding agents and Figma, ego lite's from its site, Simple Icons (CC0) for the rest, see THIRD_PARTY_NOTICES.md; each is its maker's trademark
+// LobeHub Icons (MIT) for the coding agents and Figma, ego lite's from its site, CC GUI's redrawn from its app icon, Simple Icons (CC0) for the rest, see THIRD_PARTY_NOTICES.md; each is its maker's trademark
 const MARKS: Record<Marked, (gradientId: string) => ReactNode> = {
   claude: () => (
     <path
@@ -124,6 +124,15 @@ const MARKS: Record<Marked, (gradientId: string) => ReactNode> = {
   ),
   agy: () => (
     <path d="M21.751 22.607c1.34 1.005 3.35.335 1.508-1.508C17.73 15.74 18.904 1 12.037 1 5.17 1 6.342 15.74.815 21.1c-2.01 2.009.167 2.511 1.507 1.506 5.192-3.517 4.857-9.714 9.715-9.714 4.857 0 4.522 6.197 9.714 9.715z" />
+  ),
+  ccgui: () => (
+    <>
+      <rect width="24" height="24" rx="6" fill="#1a1a1a" />
+      <circle cx="8.2" cy="12.4" r="2.6" fill="#fff" />
+      <circle cx="9.5" cy="11.5" r="1.9" fill="#1a1a1a" />
+      <circle cx="15.8" cy="12.4" r="2.6" fill="#fff" />
+      <circle cx="17.1" cy="11.5" r="1.9" fill="#1a1a1a" />
+    </>
   ),
   figma: () => (
     <>

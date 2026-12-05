@@ -147,6 +147,16 @@ export const connectors: Strings['connectors'] = {
     pi: { description: 'A light, open-source coding agent' },
     omp: { description: 'A coding agent that builds more onto Pi' },
     agy: { description: "Google Antigravity's command line, agy" },
+    ccgui: {
+      description: 'Creates worktrees and starts coding sessions in CC GUI, where you can watch them',
+      can: [
+        'Create a worktree from a GitHub PR, shown in the CC GUI sidebar',
+        'Start a session in CC GUI with an engine, model and effort',
+        'Follow up in the same session and wait for its answer',
+      ],
+      tokenLabel: 'Access token',
+      tip: 'In CC GUI, turn on Settings › MCP server, click Copy next to the access token and paste it here, then click Connect. Bots reach it only while CC GUI is open.',
+    },
     figma: {
       description: 'Reads frames, styles and variables from designs, and builds pages from them',
       can: [

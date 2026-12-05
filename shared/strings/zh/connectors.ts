@@ -19,6 +19,16 @@ const items: Record<ConnectorId, ConnectorWords> = {
   pi: { description: '轻量的开源编程 Agent' },
   omp: { description: '在 Pi 上加了更多能力的编程 Agent' },
   agy: { description: 'Google Antigravity 的命令行 agy' },
+  ccgui: {
+    description: '在 CC GUI 里建 worktree、开编程会话，你在 CC GUI 里看得到它在做什么',
+    can: [
+      '从 GitHub 的 PR 建 worktree，出现在 CC GUI 的侧栏里',
+      '在 CC GUI 里开会话：选引擎、模型和思考强度',
+      '在同一个会话里接着发，等它做完拿回回答',
+    ],
+    tokenLabel: '访问凭证',
+    tip: '在 CC GUI「设置 › MCP 服务」里打开开关，点访问凭证旁边的「复制」，粘到这里再点「连接」。CC GUI 开着时 Bot 才连得上它。',
+  },
   figma: {
     description: '读设计稿的画板、样式和变量，照着写页面',
     can: ['读一个画板的结构、样式和变量', '把画板截成图，照着写页面', '查组件和设计规范'],

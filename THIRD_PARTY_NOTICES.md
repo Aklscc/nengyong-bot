@@ -66,6 +66,12 @@ The ego lite mark in `src/settings/ConnectorLogo.tsx` is taken as is from ego li
 (https://lite.ego.app/favicon.svg). It is a trademark of its maker and is shown only to say which browser a connector
 connects to.
 
+## CC GUI
+
+The CC GUI mark in `src/settings/ConnectorLogo.tsx` is redrawn from CC GUI's app icon
+(https://github.com/zhukunpenglinyutong/desktop-cc-gui). It is a trademark of its maker and is shown only to say which
+app a connector connects to.
+
 ## Simple Icons
 
 The other connector marks in `src/settings/ConnectorLogo.tsx` (Canva, Notion, Linear, Playwright, Google Chrome, GitHub,

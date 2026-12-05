@@ -12,13 +12,14 @@ export const tagOf = (kind: ConnectorKind): ConnectorTag => (kind === 'mcp' ? 'm
 /** How an MCP connector of the directory connects. */
 type McpHow =
   | { kind: 'login'; url: string } // a remote server the user logs in to in the browser
-  | { kind: 'token'; url: string; header: string; prefix: string } // a remote server given a token the user pastes
+  | { kind: 'token'; url: string; header: string; prefix: string } // a server given a token the user pastes
   | { kind: 'local'; command: string; args: string[] } // a server this computer runs
   | { kind: 'app'; url: string } // a server another app on this computer serves while it is open
 
 type CliId = 'claude' | 'codex' | 'gemini' | 'opencode' | 'kimi' | 'codebuddy' | 'pi' | 'omp' | 'agy'
 export type CliToolId = 'ego-lite'
 type McpId =
+  | 'ccgui'
   | 'figma'
   | 'canva'
   | 'notion'
@@ -56,6 +57,13 @@ export const CONNECTORS: Connector[] = [
   cli('pi', 'Pi'),
   cli('omp', 'Oh My Pi'),
   cli('agy', 'Antigravity'),
+  {
+    id: 'ccgui',
+    kind: 'mcp',
+    category: 'code',
+    name: 'CC GUI',
+    how: { kind: 'token', url: 'http://127.0.0.1:14300/mcp', header: 'Authorization', prefix: 'Bearer ' },
+  },
   {
     id: 'figma',
     kind: 'mcp',
