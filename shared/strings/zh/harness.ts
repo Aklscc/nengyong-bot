@@ -1,6 +1,7 @@
 export const harness = {
   unknownBot: (id: string) => `未知的 Bot：${id}`,
   noRunningTask: (id: string) => `没有进行中的任务 ${id}`,
+  unknownTask: (id: string) => `没有 id 为 ${id} 的任务`,
   askNotWaiting: '这件事已经不等你决定了',
   botNotDismissed: '先在侧边栏让它离职，才能彻底删除',
   chat: {
@@ -41,6 +42,10 @@ export const harness = {
     outOfSteps: (lastStatus: string | undefined) => `步数用完仍未完成${lastStatus ? `，停在「${lastStatus}」` : ''}`,
     resultClipped: (length: number, ref: string) =>
       `（结论共 ${length} 字，全文用 read_history 打开 ${ref}，按提示续读）`,
+  },
+  codingAgents: {
+    started: (name: string) => `交给 ${name}`,
+    action: (name: string, action: string) => `${name}：${action}`,
   },
   routineNotFound: (id: string) => `没有 id 为 ${id} 的例行任务`,
   library: {

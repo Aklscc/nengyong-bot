@@ -109,7 +109,9 @@ export function ChatView({
   const progress = progressOf(thread)
   const last = messages.at(-1)
   const suggestions = last?.kind === 'bot' ? last.suggestions : undefined
-  const running = thread.panel.tasks.filter(isUnfinished)
+  const carded = new Set(messages.flatMap((message) => (message.kind === 'task' ? [message.taskId] : [])))
+  // the ones it started from here show on their cards; the rest: a routine's, and ones other bots asked for
+  const running = thread.panel.tasks.filter((task) => isUnfinished(task) && !carded.has(task.id))
   const selectable = selectableMessages(messages)
   const picked = selection ? selectable.filter((message) => selection.seqs.includes(message.seq)) : []
   const pickedSeqs = picked.map((message) => message.seq)

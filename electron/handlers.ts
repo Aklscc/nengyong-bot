@@ -5,6 +5,7 @@ import { createHarness } from '../harness/agent'
 import { welcome } from '../harness/duty'
 import { libraryFile, libraryItems } from '../harness/library'
 import { createLimits } from '../harness/limits'
+import { createCodingAgents } from '../harness/codingAgents'
 import { createMcp } from '../harness/mcp'
 import { deleteMiniApp, miniAppHtml, restoreMiniApp, saveMiniAppData } from '../harness/miniApps'
 import { createModelCatalog } from '../harness/modelCatalog'
@@ -68,7 +69,7 @@ export function createHandlers({ home, dataDir, store, emit, window, onLanguageC
   const modelServices = createModelServices(home)
   const limits = createLimits(home)
   const mcp = createMcp(home, limits.get)
-  app.on('will-quit', () => void mcp.close())
+  const codingAgents = createCodingAgents()
   const workspace = createWorkspace(path.join(dataDir, LIBRARY_DIR))
   const catalog = createModelCatalog()
   const prices = createPrices(home)
@@ -90,12 +91,17 @@ export function createHandlers({ home, dataDir, store, emit, window, onLanguageC
     searchKey: modelServices.searchKey,
     windowTokensOf: catalog.windowTokensOf,
     mcp,
+    codingAgents,
     skills,
     emit: (event) => {
       emit(event)
       notify(event)
     },
     limits: limits.get,
+  })
+  app.on('will-quit', () => {
+    harness.stopAllTasks()
+    void mcp.close()
   })
   const updates = createUpdates(emit)
   const miniAppContext = (botId: unknown) => ({ botId: BotId.parse(botId), store, workspace, emit })
@@ -175,6 +181,7 @@ export function createHandlers({ home, dataDir, store, emit, window, onLanguageC
       }),
     stopReply: (botId, runId) => harness.stopReply(BotId.parse(botId), RunId.parse(runId)),
     stopTask: (botId, taskId) => harness.stopTask(BotId.parse(botId), TaskId.parse(taskId)),
+    taskProcess: (botId, taskId) => harness.taskProcess(BotId.parse(botId), TaskId.parse(taskId)),
     answerSkillOffer: (botId, offer, names) =>
       harness.answerSkillOffer(BotId.parse(botId), OfferId.parse(offer), SkillName.array().parse(names)),
     answerDutyOffer: (botId, offer, isAccepted, isReviewOn) =>
@@ -217,6 +224,7 @@ export function createHandlers({ home, dataDir, store, emit, window, onLanguageC
     removeAccount: (accountId) => withModelsShown(modelServices.removeAccount(accountId)),
     setChatModel: (choice) => withModelsShown(modelServices.setChatModel(choice)),
     setSearchAccount: (accountId) => modelServices.setSearchAccount(accountId),
+    getCodingAgents: () => codingAgents.view(),
     getMcpConfig: () => mcp.view(),
     setMcpConfig: (text) => mcp.save(text),
     getLimits: () => limits.get(),

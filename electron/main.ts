@@ -32,6 +32,7 @@ let tray: Tray | null = null // an unreferenced Tray is garbage-collected and it
 let lan: LanAccess | null = null // set once the handlers it serves to devices exist
 let isQuitting = false
 let releaseHome: (() => void) | null = null
+let stopTasks: (() => void) | null = null
 
 const emit = (event: HarnessEvent) => {
   win?.webContents.send('nengyongbot:event', event)
@@ -39,6 +40,8 @@ const emit = (event: HarnessEvent) => {
 }
 
 function restart() {
+  // app.exit skips will-quit: what a task started must not go on in a copy that no longer tracks it
+  stopTasks?.()
   // free the home now: the copy this one relaunches takes it as soon as this process ends
   releaseHome?.()
   // app.relaunch() would outlive the dev server that scripts/dev.mjs stops when Electron exits
@@ -53,6 +56,7 @@ function registerIpc(home: string, dataDir: string, store: Store) {
     tray?.setContextMenu(trayMenu())
   }
   const core = createHandlers({ home, dataDir, store, emit, window: () => win, onLanguageChange })
+  stopTasks = core.harness.stopAllTasks
   const access = createLanAccess({
     home,
     handlers: core.handlers,

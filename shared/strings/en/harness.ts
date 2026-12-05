@@ -3,6 +3,7 @@ import type { Strings } from '../../strings'
 export const harness: Strings['harness'] = {
   unknownBot: (id) => `Unknown bot: ${id}`,
   noRunningTask: (id) => `No running task ${id}`,
+  unknownTask: (id) => `No task with id ${id}`,
   askNotWaiting: 'This no longer waits on you',
   botNotDismissed: 'Let the bot go from the sidebar before deleting it for good',
   chat: {
@@ -48,6 +49,10 @@ export const harness: Strings['harness'] = {
     outOfSteps: (lastStatus) => `Out of steps before finishing${lastStatus ? `, stopped at “${lastStatus}”` : ''}`,
     resultClipped: (length, ref) =>
       ` (the conclusion has ${length} characters; open ${ref} with read_history for all of it, reading on as it says)`,
+  },
+  codingAgents: {
+    started: (name) => `Handed to ${name}`,
+    action: (name, action) => `${name}: ${action}`,
   },
   routineNotFound: (id) => `No routine with the id ${id}`,
   library: {

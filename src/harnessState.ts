@@ -1,6 +1,7 @@
 import type { Activity, Entry, HarnessEvent, PanelData, TasksAndRoutines } from '../shared/bridge'
 import type { ContextView, Trace } from '../shared/debug'
 import { dutyOf } from '../shared/duty'
+import type { TaskProcess } from '../shared/taskProcess'
 
 const MAX_TASK_TRACES = 5 // the chat's own run is always kept
 
@@ -19,6 +20,7 @@ export interface Thread {
   context: ContextView | null // what its chat sends the model, for debug mode
   traces: Trace[] // its last chat turn and its latest tasks, newest first, for debug mode
   miniAppData: Record<string, MiniAppData> // by mini app id: the latest data a task put in, for its open window
+  processes: Record<string, TaskProcess> // by task id: what its tasks did step by step, once read or reported
 }
 
 /** New data a task put in a mini app, stamped with when: a window posts each one to its page once. */
@@ -81,6 +83,7 @@ export const EMPTY_THREAD: Thread = {
   context: null,
   traces: [],
   miniAppData: {},
+  processes: {},
 }
 
 export function harnessState(state: Threads, event: ThreadEvent): Threads {
@@ -148,6 +151,10 @@ export function harnessState(state: Threads, event: ThreadEvent): Threads {
       return patch(state, event.botId, { panel: { ...threadOf(state, event.botId).panel, library: event.library } })
     case 'tasks':
       return patch(state, event.botId, { panel: { ...threadOf(state, event.botId).panel, tasks: event.tasks } })
+    case 'task-process': {
+      const { processes } = threadOf(state, event.botId)
+      return patch(state, event.botId, { processes: { ...processes, [event.process.taskId]: event.process } })
+    }
     case 'decisions':
       return patch(state, event.botId, { decisions: event.count })
     case 'models':

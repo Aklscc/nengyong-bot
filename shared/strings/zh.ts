@@ -20,6 +20,7 @@ import { remote } from './zh/remote'
 import { settings } from './zh/settings'
 import { sidebar } from './zh/sidebar'
 import { skills } from './zh/skills'
+import { task } from './zh/task'
 import { ui } from './zh/ui'
 import { usage } from './zh/usage'
 
@@ -47,6 +48,7 @@ export const zh = {
   settings,
   sidebar,
   skills,
+  task,
   ui,
   usage,
 }

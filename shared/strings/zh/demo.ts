@@ -128,6 +128,10 @@ export const demo = {
   tasks: {
     pr491: 'PR #491 能不能合',
     pr491Status: '第 2/4 步：读 diff',
+    pr491Ask: 'PR #491 能合吗？交给 Claude Code 看一下。',
+    pr491Say: 'diff 改了合并冲突的处理，先看这块有没有测试覆盖。',
+    pr491Tests: '拉下 PR #491 跑一遍测试',
+    pr491TestsSay: '测试全过了，不过合并冲突那块没有测试覆盖。',
     pr487: 'PR #487 能不能合',
     bugDigest: '整理本周 Bug 反馈',
     bugDigestFailure: '连不上 GitHub：等了 30 秒没响应',

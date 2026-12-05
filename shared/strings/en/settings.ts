@@ -19,7 +19,7 @@ export const settings: Strings['settings'] = {
     developer: 'Developer',
     debug: 'Debug mode',
     debugHint:
-      "Shows recent tasks in the bot's panel, and the context, each turn's trace and memory changes on the island. You can also switch it from the island.",
+      "Shows the context, each turn's trace and memory changes on the island. You can also switch it from the island.",
   },
   dismissed: {
     title: 'Bot recycle bin',
@@ -127,7 +127,13 @@ export const settings: Strings['settings'] = {
   },
   tools: {
     title: 'Tools',
-    intro: "Tools on this computer that the bots' background tasks can use.",
+    intro: "Tools on this computer that the bots' background tasks can use: coding agents and MCP servers.",
+    codingAgents: 'Coding agents',
+    codingAgentsLoading: 'Looking for coding agents on this computer…',
+    codingAgentReady: 'Ready',
+    codingAgentsMissing: (names) =>
+      `Supported but not installed: ${names.join(', ')}. Install one, sign in, then open this page again.`,
+    mcp: 'MCP',
     connecting: 'Connecting to MCP servers…',
     invalidJson: 'The MCP config is not valid JSON',
     mcpConfig: 'MCP config',

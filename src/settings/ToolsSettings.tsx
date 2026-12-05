@@ -1,5 +1,5 @@
 import { AnimatePresence } from 'motion/react'
-import { type FormEvent, Suspense, use, useState } from 'react'
+import { type FormEvent, type ReactNode, Suspense, use, useState } from 'react'
 import type { McpConfigView, McpServerView, McpToolView, NengyongBotBridge } from '../../shared/bridge'
 import { ipcErrorMessage, type Loaded, settle } from '../ipcErrorMessage'
 import { PrimaryButton } from '../ui/Button'
@@ -7,31 +7,39 @@ import { Collapsible } from '../ui/Collapsible'
 import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
 import { useFlash } from '../ui/useFlash'
+import { CodingAgentsCard, CodingAgentsSection } from './CodingAgentsSection'
 import { McpGuideDialog } from './McpGuideDialog'
 import { SettingsPage, SettingsRow, SettingsSection } from './SettingsSection'
 import { strings } from '../../shared/strings'
 
 interface Props {
-  bridge: Pick<NengyongBotBridge, 'getMcpConfig' | 'setMcpConfig'>
+  bridge: Pick<NengyongBotBridge, 'getCodingAgents' | 'getMcpConfig' | 'setMcpConfig'>
 }
 
 type Status = { kind: 'idle' | 'connecting' } | { kind: 'error'; message: string }
 
 const PAGE = { title: strings().settings.tools.title, intro: strings().settings.tools.intro }
 
-/** The 工具 page: the local MCP servers, in the config file's own format; it connects on save. */
+/** The 工具 page: the coding agents found on this computer, then the local MCP servers in the config file's own format; it connects on save. */
 export function ToolsSettings({ bridge }: Props) {
-  // read once per visit; it resolves when every server has connected or failed
+  // both read once per visit; the MCP config resolves when every server has connected or failed
   const [loading] = useState(() => settle(bridge.getMcpConfig()))
+  const [agentsLoading] = useState(() => settle(bridge.getCodingAgents()))
+  const agents = (
+    <Suspense fallback={<CodingAgentsCard text={strings().settings.tools.codingAgentsLoading} />}>
+      <CodingAgentsSection loading={agentsLoading} />
+    </Suspense>
+  )
   return (
     <Suspense
       fallback={
         <SettingsPage {...PAGE}>
+          {agents}
           <Notice text={strings().settings.tools.connecting} />
         </SettingsPage>
       }
     >
-      <McpForm loading={loading} onSave={bridge.setMcpConfig} />
+      <McpForm loading={loading} onSave={bridge.setMcpConfig} agents={agents} />
     </Suspense>
   )
 }
@@ -39,20 +47,28 @@ export function ToolsSettings({ bridge }: Props) {
 interface FormProps {
   loading: Promise<Loaded<McpConfigView>>
   onSave: Props['bridge']['setMcpConfig']
+  agents: ReactNode
 }
 
-function McpForm({ loading, onSave }: FormProps) {
+function McpForm({ loading, onSave, agents }: FormProps) {
   const loaded = use(loading)
   if (loaded.kind === 'failed')
     return (
       <SettingsPage {...PAGE}>
+        {agents}
         <Notice text={loaded.message} />
       </SettingsPage>
     )
-  return <Editor config={loaded.value} onSave={onSave} />
+  return <Editor config={loaded.value} onSave={onSave} agents={agents} />
 }
 
-function Editor({ config, onSave }: { config: McpConfigView; onSave: Props['bridge']['setMcpConfig'] }) {
+interface EditorProps {
+  config: McpConfigView
+  onSave: Props['bridge']['setMcpConfig']
+  agents: ReactNode
+}
+
+function Editor({ config, onSave, agents }: EditorProps) {
   const words = strings().settings.tools
   const [text, setText] = useState(config.text)
   const [servers, setServers] = useState(config.servers)
@@ -84,7 +100,8 @@ function Editor({ config, onSave }: { config: McpConfigView; onSave: Props['brid
   return (
     <form onSubmit={submit} className="flex min-w-0 flex-1 flex-col">
       <SettingsPage {...PAGE}>
-        <SettingsSection>
+        {agents}
+        <SettingsSection title={words.mcp}>
           <div className="relative">
             <textarea
               aria-label={words.mcpConfig}

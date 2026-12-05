@@ -34,6 +34,7 @@ describe.skipIf(!key)('live DeepSeek', () => {
       searchKey: () => key ?? null,
       windowTokensOf: createModelCatalog().windowTokensOf,
       mcp: { configured: () => [], toolbox: async () => ({ servers: [], tools: {} }) },
+      codingAgents: { installed: () => [], found: async () => [], run: async () => ({ text: '', sessionId: null }) },
       emit: (e) => events.push(e),
       limits: () => DEFAULT_LIMITS,
     })

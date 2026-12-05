@@ -21,6 +21,7 @@ import { remote } from './en/remote'
 import { settings } from './en/settings'
 import { sidebar } from './en/sidebar'
 import { skills } from './en/skills'
+import { task } from './en/task'
 import { ui } from './en/ui'
 import { usage } from './en/usage'
 
@@ -48,6 +49,7 @@ export const en: Strings = {
   settings,
   sidebar,
   skills,
+  task,
   ui,
   usage,
 }

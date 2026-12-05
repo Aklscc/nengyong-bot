@@ -174,6 +174,7 @@ function fakeBridge(hasModel = true): NengyongBotBridge {
     openLibraryItem: vi.fn(async () => {}),
     stopReply: vi.fn(async () => {}),
     stopTask: vi.fn(async () => {}),
+    taskProcess: vi.fn(async () => null),
     answerSkillOffer: vi.fn(async () => {}),
     answerDutyOffer: vi.fn(async () => {}),
     setDutyReview: vi.fn(async () => {}),
@@ -215,6 +216,7 @@ function fakeBridge(hasModel = true): NengyongBotBridge {
     removeAccount: vi.fn(async () => NOTHING_CONNECTED),
     setChatModel: vi.fn(async () => CONNECTED),
     setSearchAccount: vi.fn(async () => CONNECTED),
+    getCodingAgents: vi.fn(async () => []),
     getMcpConfig: vi.fn(async () => ({ text: EMPTY_MCP_CONFIG, servers: [] })),
     setMcpConfig: vi.fn(async (text: string) => ({ text, servers: [] })),
     getLimits: vi.fn(async () => DEFAULT_LIMITS),
@@ -697,8 +699,10 @@ describe('App on a scripted bridge', () => {
       ],
     })
     const panel = screen.getByRole('complementary', { name: 'Bot 详情' })
-    expect(within(panel).getByText('调研')).toBeInTheDocument()
-    await user.click(within(panel).getByRole('button', { name: '停止任务 调研' }))
+    await user.click(within(panel).getByRole('button', { name: '查看任务 调研' }))
+    expect(bridge.taskProcess).toHaveBeenCalledWith('chief', 't1')
+    await user.click(within(panel).getByRole('button', { name: '停下' }))
+    await user.click(within(panel).getByRole('button', { name: '停下' }))
     expect(bridge.stopTask).toHaveBeenCalledWith('chief', 't1')
   })
 
@@ -725,7 +729,9 @@ describe('App on a scripted bridge', () => {
         },
       ],
     })
-    await user.click(screen.getByRole('button', { name: '停止任务 调研' }))
+    await user.click(screen.getByRole('button', { name: '查看任务 调研' }))
+    await user.click(screen.getByRole('button', { name: '停下' }))
+    await user.click(screen.getByRole('button', { name: '停下' }))
     expect(await screen.findByText('出错了：停止任务失败：没有进行中的任务 t1')).toBeInTheDocument()
   })
 
@@ -1353,7 +1359,7 @@ describe('the island at the top of the chat', () => {
       })),
     }
     renderApp()
-    expect(await screen.findByRole('button', { name: /后台：竞品调研/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^竞品调研\s*0:0\d$/ })).toBeInTheDocument()
   })
 })
 

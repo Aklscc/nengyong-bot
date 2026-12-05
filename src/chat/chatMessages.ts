@@ -24,6 +24,8 @@ export type Message =
   | { kind: 'queued'; text: string } // sent while the bot is busy; its next turn reads it
   | { kind: 'note'; text: string } // grey line across the chat: the time, a task's start and end, a routine's start, an error, the queued line
   | { kind: 'from-bot'; from: string; text: string } // a request delegated by another bot
+  // a task this chat started, a card under the turn that started it; text: its note, while the task is unknown
+  | { kind: 'task'; botId: string; taskId: string; text: string }
   // a card or a question the bot put to the user, answered on the island; outcome: the line it folds into once it
   // waits no more, null while it waits
   | { kind: 'ask'; seq: number; ask: Ask; outcome: AskOutcome | null }
@@ -127,7 +129,16 @@ function transcriptMessages(entries: Entry[], bot: Bot, bots: Bot[], now: number
       }
       case 'tool':
         if (ask) return [...divider, { kind: 'ask', seq: e.seq, ask, outcome: outcomeOf(e.seq, ask) }]
-        return started ? [...divider, { kind: 'note', text: startedText(started, bot, bots) }] : []
+        if (!started) return []
+        return [
+          ...divider,
+          {
+            kind: 'task',
+            botId: started.botId ?? bot.id,
+            taskId: started.taskId,
+            text: startedText(started, bot, bots),
+          },
+        ]
       default:
         return e satisfies never
     }
@@ -179,8 +190,9 @@ const TaskStarted = z.object({ taskId: z.string() })
 /** What a start_task record started; undefined for any other record, and for a start that failed. */
 function startedTask(entry: Entry) {
   if (entry.kind !== 'tool' || entry.name !== 'start_task') return undefined
-  if (!TaskStarted.safeParse(entry.output).success) return undefined
-  return StartTaskInput.safeParse(entry.input).data
+  const output = TaskStarted.safeParse(entry.output)
+  const input = StartTaskInput.safeParse(entry.input)
+  return output.success && input.success ? { ...input.data, taskId: output.data.taskId } : undefined
 }
 
 function startedText({ title, botId }: z.infer<typeof StartTaskInput>, bot: Bot, bots: Bot[]): string {

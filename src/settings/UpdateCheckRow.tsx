@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { strings } from '../../shared/strings'
 import { dateLabel } from '../timeLabel'
-import appIcon from './appIcon.webp'
+import appIcon from '../appIcon.webp'
 import { BusyWarning } from './BusyWarning'
 import { RELEASES } from './releases'
 import { Button, PrimaryButton } from '../ui/Button'

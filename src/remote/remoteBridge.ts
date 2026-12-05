@@ -120,6 +120,7 @@ export function createRemoteBridge(): { bridge: NengyongBotBridge; connection: C
     },
     stopReply: (botId, runId) => call('stopReply', [botId, runId]),
     stopTask: (botId, taskId) => call('stopTask', [botId, taskId]),
+    taskProcess: (botId, taskId) => call('taskProcess', [botId, taskId]),
     ignoreAsk: (botId, seq, isIgnored) => call('ignoreAsk', [botId, seq, isIgnored]),
     // installing, removing and the Finder belong to the computer; a device only looks at a skill's files
     answerSkillOffer: desktopOnly,
@@ -156,6 +157,7 @@ export function createRemoteBridge(): { bridge: NengyongBotBridge; connection: C
     removeAccount: desktopOnly,
     setChatModel: desktopOnly,
     setSearchAccount: desktopOnly,
+    getCodingAgents: desktopOnly,
     getMcpConfig: desktopOnly,
     setMcpConfig: desktopOnly,
     getLimits: () => call('getLimits', []),

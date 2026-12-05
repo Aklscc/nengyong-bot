@@ -61,7 +61,7 @@ it('shows a task result as a one-line note, before the reply that reports it', (
   ])
 })
 
-it('shows each task the bot started as a one-line note where it started it, naming the bot it went to, and none for a start that failed', () => {
+it('shows each task the bot started as a card where it started it, of the bot it went to, and none for a start that failed', () => {
   const startTask = (seq: number, input: object, output: object) => ({
     ...stamp(seq, now),
     kind: 'tool' as const,
@@ -77,8 +77,8 @@ it('shows each task the bot started as a one-line note where it started it, nami
   ]
   const bots = [MAIN_BOT, secretary()]
   expect(chatMessages({ entries, isStreaming: false, queued: [] }, MAIN_BOT, bots, now).slice(1)).toEqual([
-    { kind: 'note', text: '开了任务「日报」' },
-    { kind: 'note', text: '开了任务「调研」，交给 秘书Bot' },
+    { kind: 'task', botId: MAIN_BOT.id, taskId: 't1', text: '开了任务「日报」' },
+    { kind: 'task', botId: 'secretary', taskId: 't2', text: '开了任务「调研」，交给 秘书Bot' },
     { kind: 'bot', text: '开了两个任务', seq: 4, at: now },
   ])
 })

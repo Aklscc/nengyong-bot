@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
-import type { McpConfigView, NengyongBotBridge } from '../../shared/bridge'
+import type { CodingAgentView, McpConfigView, NengyongBotBridge } from '../../shared/bridge'
 import { ToolsSettings } from './ToolsSettings'
 
 const SAVED: McpConfigView = {
@@ -18,11 +18,25 @@ const SAVED: McpConfigView = {
 afterEach(cleanup)
 
 // the page suspends until the config is read; outside act, the test environment never lets it resume
-const renderPage = async (setMcpConfig: NengyongBotBridge['setMcpConfig']) => {
+const renderPage = async (setMcpConfig: NengyongBotBridge['setMcpConfig'], agents: CodingAgentView[] = []) => {
   await act(async () => {
-    render(<ToolsSettings bridge={{ getMcpConfig: async () => SAVED, setMcpConfig }} />)
+    render(
+      <ToolsSettings bridge={{ getCodingAgents: async () => agents, getMcpConfig: async () => SAVED, setMcpConfig }} />,
+    )
   })
 }
+
+it('lists the coding agents found on this computer and names the supported ones it lacks', async () => {
+  await renderPage(vi.fn(), [
+    { kind: 'installed', id: 'claude', name: 'Claude Code', version: '2.1.336', path: '/usr/local/bin/claude' },
+    { kind: 'missing', id: 'gemini', name: 'Gemini CLI' },
+    { kind: 'missing', id: 'kimi', name: 'Kimi Code' },
+  ])
+  expect(screen.getByText('Claude Code')).toBeInTheDocument()
+  expect(screen.getByText('2.1.336')).toBeInTheDocument()
+  expect(screen.getByText('/usr/local/bin/claude')).toBeInTheDocument()
+  expect(screen.getByText(/支持但没装：Gemini CLI、Kimi Code/)).toBeInTheDocument()
+})
 
 it('formats the MCP config with two-space indentation', async () => {
   await renderPage(vi.fn())

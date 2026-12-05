@@ -107,7 +107,8 @@ src/        渲染进程（React）。只 import shared。
   | Thread | 界面里一个 Bot 的对话状态：记录、是否正在流式输出回复、排队、错误、进度、预览、面板，由 bridge 的事件算出来。流式输出的文字不在 Thread 里，在 `StreamedReplies`（`src/chat/streamedReplies.ts`），只有那个气泡读它，一个 token 不重画整个应用 |
   | Section | 侧边栏里的一个分组 |
   | dismissed | 离职的 Bot：用户在侧边栏菜单「离职…」、或主 Bot 用 dismiss_bot（用户同意了才用）让它离职后，它离开侧边栏，外形和原来的分组记在 `SidebarState.dismissed`，留 `DISMISSED_KEEP_DAYS`（7）天。设置「Bot 回收站」页（`DismissedSettings`）列出它们，期间点「恢复」回到原来的分组（分组不在了就回「其他」）；点「彻底删除」（`deleteBot`）把它的记忆、聊天记录、任务、流程、技能和小程序一起删掉，资料库里它写的文件留下。过了 7 天下次启动时只从回收站去掉，数据仍留在数据库里，只是再也找不回。离职期间不在 roster 里，例行任务不跑 |
-  | Task | Bot 在后台做的一件事：一次运行、独立上下文，过程记在以它的 id 命名的 transcript 里，做完把结论投回发起方的聊天 |
+  | Task | Bot 在后台做的一件事：一次运行、独立上下文，过程记在以它的 id 命名的 transcript 里，做完把结论投回发起方的聊天。开它的那一轮聊天下面是它的卡片（`TaskRow`），面板「近况」列出进行中和最近的任务，点了都打开它的 task live view |
+  | task live view | 任务现场：面板里一个 Task 正在发生的样子（`src/task/TaskLive.tsx`）：谁在做（coding agent 或 Nengyong Bot 自己）、用什么模型、在哪个目录，状态、已运行多久、第几步，一步步做了什么（`TaskProcess`，`shared/taskProcess.ts`：主进程边做边记，约每秒存一次、推一次 `task-process` 事件）；交给 coding agent 的还能切到只读的终端。接着之前某个任务的 coding agent 会话做的（Task 的 `continues`，开始时由 harness 记下），步骤上方列出这个会话里之前的任务（点了打开它）和「几点接着做」，终端里之前任务的输出变淡、排在前面；做完或停下的、有会话的任务底部有「接着做」，点了把「接着任务「标题」做：」填进输入框，不替用户发。它的任何输出（模型的、coding agent 的，含思考中的 token 进度）都刷新 `heardAt`，2 分钟没有输出就说它可能卡住了，让用户再等 2 分钟或停下它。底部是最晚几点停下和「停下」（要确认），它启动的进程都退出了才显示已停下。island 上一个任务时显示它的标题（排队、没动静时说一声）、做了多久，几个时显示几个在跑、排队、没动静 |
   | Routine | Bot 的例行任务：到点（cron + 时区）把一段指令作为这个 Bot 的一个 Task 在后台跑，结论投回它的聊天；显示在面板「近况」里 |
   | flow | 流程：Bot 存下来、以后照着做的一套做法（`shared/flow.ts` 的 `Flow`）：名字、什么时候用、步骤、注意事项。Bot 在聊天里用 save_flow 存和改（先用 ask_user 问，用户同意了才存），全部写进它的系统提示词；Task 和 Routine 可以按它的某个流程做（`flowId`），任务的系统提示词里带上那个流程。显示在面板「Bot 核心 · 流程」里，回复里写成 `[名字](flow:id)`，渲染成可点的流程名 |
   | skill | 技能：别人写好、装给某个 Bot 的做事方法包（`shared/skill.ts` 的 `Skill`）：一个含 SKILL.md 的文件夹，加上脚本和资料，格式和 Claude Code 的 Skills 一样。文件在数据目录的 `skills/<Bot id>/<名字>/`，装了哪些记在那个 Bot 的 `BotBrain.skills`。一张确认卡（`SkillOffer`）列出指向的地方找到的所有技能（技能合集也是一张卡），用户勾选后点「装上」才装；找法照 `npx skills`：技能文件夹里嵌套的 SKILL.md 算它的一部分，`metadata.internal` 的不列，同名的留第一个，装不了的连同原因列在卡上。每个 Bot 最多 150 个。两种装法：在聊天里，Bot 用 install_skill 读出技能，卡成为一件 decision、显示在 island 上，答复记成一条 `skill-answer` Entry；或在面板「Bot 核心 · 技能」里从电脑上传（`SkillUploader`）一个技能文件夹或 .zip、.skill 压缩包，卡出在面板里，不进聊天、不叫醒 Bot。从同一个 GitHub 仓库、或电脑上同一个文件夹或压缩包装来的技能是一个技能合集（`SkillCollections` 的 `collectionOf`），面板里按合集分组列出。卸载用 remove_skill（一次可以好几个）、面板里技能的「卸载」或合集的「全部卸载」。use_skill、install_skill、remove_skill 只认自己的技能，主 Bot 的认所有 Bot 的；技能文件夹不另设保护，后台任务的文件工具和 run_command 照样读写得到，和资料库之外的文件一样。提示词里只列名字和描述，SKILL.md 写了 `disable-model-invocation: true` 的（`isUserInvoked`）只列名字，用户点名才用；后台任务用 use_skill 读全文再照着做，技能说明里的 Skill tool 就是 use_skill。显示在面板「Bot 核心 · 技能」里，回复里写成 `[名字](skill:名字)`，别的 Bot 的写成 `[名字](skill:Bot id/名字)` |
@@ -159,7 +160,8 @@ src/        渲染进程（React）。只 import shared。
   | onboarding | 还没走过引导时（新用户，或引导上线前就有数据的老用户）盖在应用上的引导（`src/onboarding/`）：给主 Bot 起名、问用户称呼、讲 Bot 能做什么、接模型、按身份招 Bot，最后新 Bot 飞进侧边栏、主 Bot 先开口；走完之前什么都不存 |
   | identity | 引导里用户选的身份（程序员、产品经理……）：每个身份带 5 个可招的 Bot 和几条建议 |
   | MCP | 用户接入的 MCP 服务：配置存在 `home/mcp.json`（Claude Desktop 的 mcpServers 格式），在设置「工具」页编辑；工具只给 Task，名字是「服务名__工具名」。按 Bot 分：`BotBrain.mcpServers` 只记服务名，Bot 的任务只拿到分给它、配置里还有的服务的工具，聊天提示词也只提这些；新 Bot 一个都没有，没有这一项的老 Bot 和主 Bot 用全部。只有主 Bot 能分（set_mcp_servers，用户要求时才分），界面不放入口 |
-  | debug | 调试模式（设置「通用 · 开发者」）：面板显示最近任务，灵动岛显示 context、trace 和变更，设置里多出「精细化配置」 |
+  | coding agent | 编程 Agent：这台电脑上装的编程 Agent 命令行（Claude Code、Codex、Gemini CLI……，`harness/codingAgentClis.ts` 的 `CODING_AGENT_CLIS`）。启动时在登录 shell 的 PATH 里找一遍；每次打开设置「工具」页时重新读登录 shell 的环境再找一遍，页上列出找到的和它们的版本。后台任务用 run_coding_agent 把一件编程的活交给其中一个：在任务给的目录里无交互地跑它（各家能自动批准的最高一档，Claude Code 是 `auto`），可以指定模型和思考强度（`model`、`effort`，没有思考强度选项的那家填了直接报错），环境是用户终端里的环境，逐行读它的 JSON 输出，每个动作记进 task live view，返回它的回答、会话 ID（`sessionId`）和目录，带上会话 ID、在同一个目录里能接着做。turn note 里每个任务后面写着它的会话 ID 和目录，聊天时同一个仓库里接着之前的活默认接着最近那个任务的会话；同一个会话同时只让一个任务用，另一个要接着它时直接报错。它受任务超时管：开始时只给到任务超时前 2 分钟，留时间写结论；应用退出或重启时和任务一起停下。run_command 不让装了的它们干活（`codingAgentRunBy` 认出 `claude -p`、`codex exec` 这类就报错，让它改用 run_coding_agent；看版本、帮助和改设置的子命令放行），否则看不到进度、5 分钟就被中止。没装任何一个时不给这个工具，提示词也不提 |
+  | debug | 调试模式（设置「通用 · 开发者」）：灵动岛显示 context、trace 和变更，设置里多出「精细化配置」 |
   | limits | 精细化配置：Bot 干活的各项上限（每轮步数、原样发给模型的记录条数、任务超时……，`shared/limits.ts` 的 `Limits`），调试模式下在设置里改、可一键恢复默认值；存在 `home/limits.json`，只记和默认值不同的项，从下一轮回复或下一个任务开始生效 |
   | context | 调试模式里一个 Bot 的聊天发给模型的东西（`ContextView`）：系统提示词分段、摘要之后的对话记录、工具；token 总数来自接口，分项按字数折算 |
   | trace | 调试模式里一次运行的过程（`Trace`）：一轮聊天（id 是 Bot id）或一个 Task（id 是 Task id），每一步调用了什么、多久、多少 token；只在内存里 |
@@ -232,7 +234,7 @@ src/        渲染进程（React）。只 import shared。
 - **安全线只进不退：**
   - 窗口保持 `contextIsolation` + `sandbox`；preload 每条 IPC 消息暴露一个方法，不暴露 `ipcRenderer`。
   - 渲染进程、模型输出、网页内容都当不可信输入。
-  - 渲染进程递进来的路径（附件协议、打开资料库文件）出不了资料库，用 `workspace.resolve`；`fetch_url` 进不了内网；Markdown 不渲染原始 HTML 和远程图片（资料库里的图片走附件协议显示）。Bot 的文件工具、命令工具（`run_command`，任务里用 shell 执行命令，工作目录是资料库）和 MCP 服务是用户给的本机能力，能读写资料库之外，不受这一条约束。
+  - 渲染进程递进来的路径（附件协议、打开资料库文件）出不了资料库，用 `workspace.resolve`；`fetch_url` 进不了内网；Markdown 不渲染原始 HTML 和远程图片（资料库里的图片走附件协议显示）。Bot 的文件工具、命令工具（`run_command`，任务里用 shell 执行命令，工作目录是资料库）、coding agent 和 MCP 服务是用户给的本机能力，能读写资料库之外，不受这一条约束。
   - API Key 只进系统钥匙串，不回传渲染进程。
   - 局域网访问默认关。只认这台电脑自己的地址（挡 DNS 重绑定），POST 要同源，除了打开页面和配对都要设备 Cookie（HttpOnly、SameSite=Strict）；设备能调的方法（`DEVICE_METHODS`）和能收的事件（`DEVICE_EVENTS`）都是白名单，新加的默认不给设备。
 

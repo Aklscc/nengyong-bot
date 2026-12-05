@@ -8,7 +8,7 @@ import { MAIN_BOT_ID } from '../shared/bot'
 import { EMPTY_MCP_CONFIG, type McpConfigView, type McpServerView } from '../shared/bridge'
 import type { Limits } from '../shared/limits'
 import { strings } from '../shared/strings'
-import { loginShellPath } from './loginShellPath'
+import { loginShellPath } from './loginShellEnv'
 import type { BotBrain } from './types'
 
 const FILE_NAME = 'mcp.json'

@@ -12,6 +12,7 @@ import type { MiniApp } from './miniApp'
 import type { AccountInput, AccountUse, ModelChoice, ModelServicesView } from './modelServices'
 import type { SidebarState } from './sidebar'
 import type { SkillFileView, SkillOffer, SkillRef, SkillUploadKind, SkillView } from './skill'
+import type { TaskAgent, TaskProcess } from './taskProcess'
 import type { Price, UsageView } from './usage'
 
 /** The contract between the Electron main process (harness) and the renderer. */
@@ -67,6 +68,7 @@ export interface NengyongBotBridge {
   revealSkill: (botId: string, name: string) => Promise<void> // shows its folder in Finder
   stopReply: (botId: string, runId: string) => Promise<void> // only while that turn still runs; what it wrote so far stays
   stopTask: (botId: string, taskId: string) => Promise<void> // only a task this bot runs
+  taskProcess: (botId: string, taskId: string) => Promise<TaskProcess | null> // what it has done so far; null before its first step
   getSidebar: () => Promise<SidebarState | null> // null until the first save
   needsOnboarding: () => Promise<boolean> // the onboarding has not run yet: it comes first, even over saved data
   saveSidebar: (sidebar: SidebarState) => Promise<NewBot[]> // returns bots the harness created that the sidebar has not shown yet
@@ -95,6 +97,7 @@ export interface NengyongBotBridge {
   removeAccount: (accountId: string) => Promise<ModelServicesView> // whatever used it is turned off
   setChatModel: (choice: ModelChoice) => Promise<ModelServicesView>
   setSearchAccount: (accountId: string | null) => Promise<ModelServicesView> // null turns web search off
+  getCodingAgents: () => Promise<CodingAgentView[]> // looks on this computer again on every call
   getMcpConfig: () => Promise<McpConfigView> // waits until every server has connected or failed
   setMcpConfig: (text: string) => Promise<McpConfigView> // reconnects every server; throws a readable reason when the text is not a valid config
   getLimits: () => Promise<Limits>
@@ -206,6 +209,7 @@ export type HarnessEvent =
   | { kind: 'mini-app-data'; botId: string; miniAppId: string; data: unknown; dataAt: number } // a task put new data in
   | { kind: 'library'; botId: string; library: LibraryItem[] }
   | { kind: 'tasks'; botId: string; tasks: TaskView[] }
+  | { kind: 'task-process'; botId: string; process: TaskProcess } // a task of this bot took a step, about once a second at most
   | { kind: 'decisions'; botId: string; count: number } // an ask in its chat came or was answered
   | { kind: 'unignored'; botId: string; seq: number } // the user took back ignoring the ask at seq: its record is gone
   | { kind: 'models'; botId: string; models: BotModels } // it switched its chat model, or the main model changed
@@ -249,6 +253,11 @@ export interface TaskView {
   status: TaskStatus
   statusText: string
   createdAt: number
+  startedAt?: number // when it left the queue and began; absent while it waits, and on tasks from before it was recorded
+  deadline?: number // when it times out, from when it began
+  heardAt?: number // its last sign of life while it runs: output from its model or its coding agent
+  agent?: TaskAgent // the coding agent it handed work to last; absent when it did the work itself
+  continues?: string // the task of the same bot whose coding agent session it took up
   endedAt: number | null
   requestedBy: string | null // null when the bot started the task itself
   isRoutine: boolean
@@ -282,6 +291,11 @@ export interface PanelData {
   tasks: TaskView[]
   models: BotModels
 }
+
+/** A coding agent CLI the app can hand work to (Claude Code, Codex…), and whether this computer has it. */
+export type CodingAgentView =
+  | { kind: 'installed'; id: string; name: string; version: string; path: string }
+  | { kind: 'missing'; id: string; name: string }
 
 /** The local MCP servers as the user wrote them (Claude Desktop's mcpServers format), and how connecting to each went. */
 export interface McpConfigView {

@@ -8,6 +8,7 @@ import { pendingDecisions } from '../shared/decisions'
 import { dutyOf } from '../shared/duty'
 import { strings } from '../shared/strings'
 import { SidebarState } from '../shared/sidebar'
+import { TaskProcess } from '../shared/taskProcess'
 import { type BotBrain, type EntryInput, HarnessState, Task, type UsageCall, UsageRun } from './types'
 
 // The manager starts with a fixed duty as the main bot; every other bot is shaped by its name and the user.
@@ -33,6 +34,7 @@ const MIGRATIONS = [
   'select 1; -- bot mini apps, and the mini app a task changes',
   'select 1; -- bot skills, and entries of kind skill-answer',
   'select 1; -- bot duties, and entries of kind duty-answer',
+  'create table task_processes (task_id text primary key, data text not null) strict;',
 ]
 
 // entries stay as written; a message the user deleted is listed in `deleted` and every read of messages skips it
@@ -133,6 +135,11 @@ export function createStore(file: string) {
     'delete from deleted where transcript_id = ? or transcript_id in (select id from tasks where bot_id = ?)',
   )
   const deleteTasks = db.prepare('delete from tasks where bot_id = ?')
+  const writeProcess = db.prepare('insert or replace into task_processes (task_id, data) values (?, ?)')
+  const readProcess = db.prepare('select data from task_processes where task_id = ?')
+  const deleteProcesses = db.prepare(
+    'delete from task_processes where task_id in (select id from tasks where bot_id = ?)',
+  )
   const deleteUsage = db.prepare('delete from usage where bot_id = ?')
 
   const value = (key: string) => readValue.get(key)?.value
@@ -233,6 +240,14 @@ export function createStore(file: string) {
       return task
     },
     tasksOf: (botId: string, limit: number) => parseRows(Task, readTasksOf.all(botId, limit)),
+    /** What a task has done step by step, for its live view; kept apart from the task, which is read far more often. */
+    saveProcess(process: TaskProcess) {
+      writeProcess.run(process.taskId, JSON.stringify(process))
+    },
+    process(taskId: string): TaskProcess | undefined {
+      const [process] = parseRows(TaskProcess, readProcess.all(taskId))
+      return process
+    },
     tasksRequestedBy: (botId: string, limit: number) => parseRows(Task, readTasksRequestedBy.all(botId, limit)),
     unfinishedTasks: () => parseRows(Task, readUnfinishedTasks.all()),
     /** One model call: what the API counted, under the run (chat turn or task) it belongs to. */
@@ -273,6 +288,7 @@ export function createStore(file: string) {
       try {
         deleteDeleted.run(botId, botId)
         deleteEntries.run(botId, botId)
+        deleteProcesses.run(botId)
         deleteTasks.run(botId)
         deleteUsage.run(botId)
         db.exec('commit')

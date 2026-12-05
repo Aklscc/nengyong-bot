@@ -33,6 +33,7 @@ const bridge: NengyongBotBridge = {
   openLibraryItem: (path) => ipcRenderer.invoke('nengyongbot:openLibraryItem', path),
   stopReply: (botId, runId) => ipcRenderer.invoke('nengyongbot:stopReply', botId, runId),
   stopTask: (botId, taskId) => ipcRenderer.invoke('nengyongbot:stopTask', botId, taskId),
+  taskProcess: (botId, taskId) => ipcRenderer.invoke('nengyongbot:taskProcess', botId, taskId),
   answerSkillOffer: (botId, offer, names) => ipcRenderer.invoke('nengyongbot:answerSkillOffer', botId, offer, names),
   answerDutyOffer: (botId, offer, isAccepted, isReviewOn) =>
     ipcRenderer.invoke('nengyongbot:answerDutyOffer', botId, offer, isAccepted, isReviewOn),
@@ -69,6 +70,7 @@ const bridge: NengyongBotBridge = {
   removeAccount: (accountId) => ipcRenderer.invoke('nengyongbot:removeAccount', accountId),
   setChatModel: (choice) => ipcRenderer.invoke('nengyongbot:setChatModel', choice),
   setSearchAccount: (accountId) => ipcRenderer.invoke('nengyongbot:setSearchAccount', accountId),
+  getCodingAgents: () => ipcRenderer.invoke('nengyongbot:getCodingAgents'),
   getMcpConfig: () => ipcRenderer.invoke('nengyongbot:getMcpConfig'),
   setMcpConfig: (text) => ipcRenderer.invoke('nengyongbot:setMcpConfig', text),
   getLimits: () => ipcRenderer.invoke('nengyongbot:getLimits'),

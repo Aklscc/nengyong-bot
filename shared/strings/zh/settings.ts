@@ -15,7 +15,7 @@ export const settings = {
     beijingTime: '北京时间（UTC+8）',
     developer: '开发者',
     debug: '调试模式',
-    debugHint: '在 Bot 面板显示最近任务，在灵动岛显示上下文、每轮过程和记忆变化。点开灵动岛也能切换。',
+    debugHint: '在灵动岛显示上下文、每轮过程和记忆变化。点开灵动岛也能切换。',
   },
   dismissed: {
     title: 'Bot 回收站',
@@ -122,7 +122,12 @@ export const settings = {
   },
   tools: {
     title: '工具',
-    intro: 'Bot 的后台任务能用的本机工具。',
+    intro: 'Bot 的后台任务能用的本机工具：编程 Agent 和 MCP 服务。',
+    codingAgents: '编程 Agent',
+    codingAgentsLoading: '正在查找这台电脑上的编程 Agent…',
+    codingAgentReady: '可用',
+    codingAgentsMissing: (names: string[]) => `支持但没装：${names.join('、')}。装好、登录后重新打开这一页。`,
+    mcp: 'MCP',
     connecting: '正在连接 MCP 服务…',
     invalidJson: 'MCP 配置不是合法的 JSON',
     mcpConfig: 'MCP 配置',

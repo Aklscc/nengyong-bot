@@ -5,6 +5,8 @@ import { plainText } from '../../shared/plainText'
 import { Icon } from '../ui/Icon'
 import { MiniAppCard } from '../miniApp/MiniAppCard'
 import { useNavigation } from '../NavigationContext'
+import { TaskRow } from '../task/TaskRow'
+import { useTasks } from '../TasksContext'
 import { ENTER } from '../ui/motion'
 import { miniAppIdsIn } from '../../shared/miniApp'
 import type { Message } from './chatMessages'
@@ -174,6 +176,8 @@ function MessageItem({
           </div>
         </SelectableRow>
       )
+    case 'task':
+      return <StartedTask message={message} enter={enter} />
     case 'ask':
       return (
         <motion.div {...enter} className="my-1 max-w-[min(600px,80%)] self-start">
@@ -183,6 +187,30 @@ function MessageItem({
     default:
       return message satisfies never
   }
+}
+
+/** A task this chat started: its card, live while it runs and opening its live view; its note once it is not known. */
+function StartedTask({
+  message,
+  enter,
+}: {
+  message: Extract<Message, { kind: 'task' }>
+  enter: typeof ENTER | { initial: false }
+}) {
+  const task = useTasks()
+    .tasksOf(message.botId)
+    .find((candidate) => candidate.id === message.taskId)
+  if (!task)
+    return (
+      <motion.div {...enter} className="my-4 max-w-[min(600px,62%)] self-center text-xs text-muted">
+        {message.text}
+      </motion.div>
+    )
+  return (
+    <motion.div {...enter} className="my-2 w-[min(420px,80%)] self-start rounded-xl bg-surface p-1.5 shadow-ring">
+      <TaskRow botId={message.botId} task={task} />
+    </motion.div>
+  )
 }
 
 function StreamedReply({ replies, botId }: { replies: StreamedReplies; botId: string }) {

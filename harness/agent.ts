@@ -17,6 +17,7 @@ import { describeError, NoKeyError } from './describeError'
 import { answerDutyOffer, setReview } from './duty'
 import { dutyTools } from './dutyTools'
 import { historyTools } from './historyTools'
+import type { CodingAgents } from './codingAgents'
 import type { Mcp } from './mcp'
 import { mcpChatTools } from './mcpTools'
 import { miniAppFolder, miniAppOf } from './miniApps'
@@ -46,6 +47,7 @@ interface HarnessOptions {
   searchKey: () => string | null
   windowTokensOf: (model: string) => number
   mcp: Mcp
+  codingAgents: CodingAgents
   skills: Skills
   emit: (e: HarnessEvent) => void
   limits: () => Limits // read at the start of every turn and task: a change applies from the next one
@@ -125,7 +127,7 @@ export function createHarness(options: HarnessOptions) {
     const main = modelName(getModel())
     const model = bot.model?.model ?? main
     const mcpConfigured = options.mcp.configured()
-    const sections = systemSections(state, store.sidebar(), bot, mcpConfigured, {
+    const sections = systemSections(state, store.sidebar(), bot, mcpConfigured, options.codingAgents.installed(), {
       main,
       chat: bot.model,
       tasks: bot.taskModel,
@@ -331,6 +333,7 @@ export function createHarness(options: HarnessOptions) {
       store.deleteBot(botId)
     },
     startWaitingTasks: tasks.startWaiting,
+    stopAllTasks: tasks.stopAll,
     botModels,
     /** The main model or the accounts changed: every bot's panel shows what it runs on now. */
     modelsChanged() {
@@ -379,6 +382,10 @@ export function createHarness(options: HarnessOptions) {
     stopTask(botId: string, taskId: string) {
       if (store.task(taskId)?.botId !== botId) throw new Error(strings().harness.noRunningTask(taskId))
       tasks.stop(taskId)
+    },
+    taskProcess(botId: string, taskId: string) {
+      if (store.task(taskId)?.botId !== botId) throw new Error(strings().harness.unknownTask(taskId))
+      return tasks.process(taskId)
     },
   }
 }
