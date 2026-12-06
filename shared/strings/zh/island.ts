@@ -25,6 +25,7 @@ export const island = {
     skillLearnedBy: (bot: string) => `${bot}学会了新技能`,
     flowUpdated: '流程改好了',
     view: '查看',
+    woke: '醒了',
   },
   detail: {
     levelGuide: (level: number) => `Lv.${level} 等级说明`,

@@ -28,6 +28,7 @@ export const island: Strings['island'] = {
     skillLearnedBy: (bot) => `${bot} learned a new skill`,
     flowUpdated: 'Flow updated',
     view: 'View',
+    woke: 'Awake',
   },
   detail: {
     levelGuide: (level) => `Lv.${level} level guide`,

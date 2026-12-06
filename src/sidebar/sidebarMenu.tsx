@@ -42,6 +42,20 @@ export function sidebarMenu(sidebar: SidebarState, target: MenuTarget, actions: 
   }
 }
 
+/** Asks before a bot leaves the sidebar for the recycle bin. */
+export function letGoConfirmation(bot: Bot, update: Actions['update']): Confirmation {
+  const words = strings().sidebar.menu
+  return {
+    title: words.letGoTitle(bot.name),
+    body: words.letGoBody(DISMISSED_KEEP_DAYS),
+    confirmLabel: words.letGoConfirm,
+    onConfirm: () => {
+      const at = Date.now() // outside the updater so StrictMode replays stay pure
+      update((state) => dismissBot(state, bot.id, at))
+    },
+  }
+}
+
 function botMenu(
   sidebar: SidebarState,
   bot: Bot,
@@ -70,16 +84,7 @@ function botMenu(
             label: words.letGo,
             icon: 'leave',
             danger: true,
-            onSelect: () =>
-              setConfirmation({
-                title: words.letGoTitle(bot.name),
-                body: words.letGoBody(DISMISSED_KEEP_DAYS),
-                confirmLabel: words.letGoConfirm,
-                onConfirm: () => {
-                  const at = Date.now() // outside the updater so StrictMode replays stay pure
-                  update((state) => dismissBot(state, id, at))
-                },
-              }),
+            onSelect: () => setConfirmation(letGoConfirmation(bot, update)),
           },
         ]
   return {

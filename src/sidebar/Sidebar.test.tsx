@@ -480,3 +480,38 @@ describe('bot status', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 })
+
+describe('sleeping bots', () => {
+  it('shows a bot whose chat has been quiet for days asleep, saying for how long', async () => {
+    renderDemoApp()
+    expect(await within(row(/家庭记账/)).findByText('5 天没动静')).toBeInTheDocument()
+  })
+
+  it('says in its card that opening it will not wake it, but saying something will', async () => {
+    const { user } = renderDemoApp()
+    await within(row(/家庭记账/)).findByText('5 天没动静')
+    await user.hover(row(/家庭记账/))
+    const card = await screen.findByRole('tooltip')
+    expect(within(card).getByText('睡着了')).toBeInTheDocument()
+    expect(within(card).getByText(/点开不会叫醒它，发一句话才会/)).toBeInTheDocument()
+  })
+
+  it('stays asleep while its chat is open, and wakes when a message reaches it', async () => {
+    const { user } = renderDemoApp()
+    await user.click(await screen.findByRole('button', { name: /家庭记账.*5 天没动静/ }))
+    expect(within(row(/家庭记账/)).getByText('5 天没动静')).toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: '发一句话叫醒它…' }), '这个月怎么样{enter}')
+    expect(await screen.findByText('醒了')).toBeInTheDocument()
+    expect(within(row(/家庭记账/)).queryByText('5 天没动静')).not.toBeInTheDocument()
+  })
+
+  it('lists only the sleeping bots from their count in the search field, each one able to be let go', async () => {
+    const { user } = renderDemoApp()
+    await user.click(await screen.findByRole('button', { name: '只看睡着了的 Bot（1 个）' }))
+    expect(screen.getByText('睡着了 · 1 个')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /健身教练/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '让“家庭记账”离职' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '离职' }))
+    expect(screen.queryByRole('button', { name: /家庭记账/ })).not.toBeInTheDocument()
+  })
+})

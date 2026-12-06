@@ -38,6 +38,7 @@ export const chat: Strings['chat'] = {
     attachment: '(attachment)',
     replyPlaceholder: 'Reply…',
     messagePlaceholder: (name) => `Message ${name}`,
+    wakePlaceholder: 'Say something to wake it…',
     deleteOne: 'Delete this message?',
     deleteMany: (count) => `Delete ${count} messages?`,
     deleteOneBody: (name) => `This cannot be undone, and ${name} will not read it again.`,

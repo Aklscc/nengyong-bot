@@ -20,5 +20,5 @@ export function StatusAvatar({ bot, size, dotSize, status }: Props) {
       className="absolute -right-0.5 -bottom-0.5 ring-2 ring-side group-aria-[current=true]:ring-hover"
     />
   )
-  return <BotAvatar bot={bot} size={size} badge={dot} />
+  return <BotAvatar bot={bot} size={size} badge={dot} isAsleep={status.kind === 'asleep'} />
 }

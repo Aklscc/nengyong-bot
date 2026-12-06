@@ -115,6 +115,11 @@ export const DEMO_TRANSCRIPTS: Record<string, Entry[]> = {
       ]),
     ]),
   ),
+  // nothing new for days: it sleeps in the sidebar until something is said to it
+  ledger: transcript([
+    [5 * DAY_MINUTES + 1, 'user', words.chats.askProgress],
+    [5 * DAY_MINUTES, 'bot', words.lastReplies.ledger],
+  ]),
   travel: [
     ...transcript([
       [DAY_MINUTES + 1, 'user', words.chats.askProgress],

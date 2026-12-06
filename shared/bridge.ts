@@ -40,7 +40,7 @@ export interface NengyongBotBridge {
   miniAppHtml: (botId: string, miniAppId: string, version: number) => Promise<string> // one file that runs offline, to export
   history: (botId: string) => Promise<Entry[]>
   deleteMessages: (botId: string, seqs: number[]) => Promise<void> // user and bot messages of its chat; gone from every read, the model's included
-  previews: () => Promise<Record<string, string>> // last reply per bot, for the sidebar
+  previews: () => Promise<Record<string, Preview>> // of every bot, for the sidebar before its chat is read
   panel: (botId: string) => Promise<PanelData> // the right-hand panel of one bot
   tasksAndRoutines: () => Promise<Record<string, TasksAndRoutines>> // of every bot, for the status the sidebar shows before one is opened
   decisionCounts: () => Promise<Record<string, number>> // of every bot: the asks in its chat still waiting on the user
@@ -246,6 +246,12 @@ export interface UpdateCheck {
   version: string
   date: string // ISO; when it was published
   isNewer: boolean
+}
+
+/** What the sidebar shows of a bot before its chat is read: its last reply, and when its chat last had an entry (null: never). */
+export interface Preview {
+  reply: string
+  lastAt: number | null
 }
 
 export interface RoutineView {

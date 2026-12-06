@@ -26,6 +26,7 @@ import { AvatarRow, BusyRow, FlowSavedRow, IdleRow, NoticeRow, SkillLearnedRow, 
 import { LevelUpCard } from './LevelUpCard'
 import { ReplyCard } from './ReplyCard'
 import { trustOf } from '../../shared/trust'
+import { asleepLabel } from '../asleep'
 import { strings } from '../../shared/strings'
 
 const NOTICE_MS: Record<Notice['kind'], number> = {
@@ -38,6 +39,7 @@ const NOTICE_MS: Record<Notice['kind'], number> = {
   compacted: 3200,
   'out-of-steps': 5000,
   ask: 6000,
+  woke: 3200,
 }
 
 interface Props {
@@ -377,6 +379,18 @@ function noticeView(
         ),
       }
     }
+    case 'woke':
+      return {
+        key,
+        content: (
+          <NoticeRow
+            icon="sun"
+            title={strings().island.notices.woke}
+            detail={asleepLabel(notice.asleep, notice.at)}
+            onClick={() => onDismissNotice(notice.id)}
+          />
+        ),
+      }
     case 'remembered':
       return {
         key,

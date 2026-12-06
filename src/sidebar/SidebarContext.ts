@@ -19,6 +19,7 @@ interface SidebarContextValue {
   setEditing: (editing: Editing) => void
   openBotMenu: (event: MouseEvent, bot: Bot, canRename?: boolean) => void
   openSectionMenu: (event: MouseEvent, section: Section) => void
+  letGo: (bot: Bot) => void // asks before it leaves for the recycle bin
 }
 
 /** What the parts of the sidebar share, so none of them needs a bundle of callbacks handed down. */

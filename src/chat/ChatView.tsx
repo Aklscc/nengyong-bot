@@ -33,6 +33,7 @@ import { ShareDialog } from './ShareDialog'
 import { type DraftChange, type Drafts, fillWith, useDraft } from './drafts'
 import type { StreamedReplies } from './streamedReplies'
 import { strings } from '../../shared/strings'
+import { asleepOf } from '../asleep'
 
 interface Props {
   bot: Bot
@@ -107,6 +108,7 @@ export function ChatView({
   const inputRef = useRef<HTMLDivElement>(null)
   const messages = chatMessages(thread, bot, sidebar.bots)
   const progress = progressOf(thread)
+  const isAsleep = asleepOf(bot.id, thread, useNow(ELAPSED_REFRESH_MS)) !== null // opening its chat does not wake it; a message does
   const last = messages.at(-1)
   const suggestions = last?.kind === 'bot' ? last.suggestions : undefined
   const carded = new Set(messages.flatMap((message) => (message.kind === 'task' ? [message.taskId] : [])))
@@ -266,7 +268,7 @@ export function ChatView({
           key={`${bot.id}:${draft.fills}`}
           initialDraft={draft.text}
           history={sentTexts(messages)}
-          placeholder={draft.quote ? words.replyPlaceholder : words.messagePlaceholder(bot.name)}
+          placeholder={placeholderOf(draft.quote !== null, isAsleep, bot.name)}
           quote={draft.quote ? plainText(draft.quote.text) : undefined}
           viewing={viewing && <ViewingMiniApp app={viewing} />}
           inputRef={inputRef}
@@ -353,6 +355,13 @@ function Suggestions({ texts, onPick }: { texts: string[]; onPick: (text: string
 }
 
 /** What the message box's plus offers besides attaching files: settle the duty, save a flow, upload a skill. */
+/** A quote is replied to; a sleeping bot is woken by whatever is said. */
+function placeholderOf(isQuoting: boolean, isAsleep: boolean, name: string): string {
+  const words = strings().chat.view
+  if (isQuoting) return words.replyPlaceholder
+  return isAsleep ? words.wakePlaceholder : words.messagePlaceholder(name)
+}
+
 function composerMenu(hasDuty: boolean, fill: (text: string) => void, onUploadSkill?: (kind: SkillUploadKind) => void) {
   const words = strings().chat.composer
   const duty = strings().bot.duty

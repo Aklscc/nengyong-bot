@@ -89,7 +89,7 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
     onEntry: (id, entry, before) => {
       if (entry.kind !== 'bot' || id === bot?.id) return
       setUnread((counts) => ({ ...counts, [id]: (counts[id] ?? 0) + 1 }))
-      notices.onEntry(id, bot?.id ?? '', entry, before, false)
+      notices.onEntry(id, bot?.id ?? '', entry, before, false, null) // only another bot's reply: no island says it woke
     },
     onTrace: () => {},
     onBusy: activity.onBusy,

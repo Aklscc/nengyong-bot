@@ -25,29 +25,39 @@ const PIN_PITCH = 102
 const PIN_GAP = 6
 const BOT_DRAG_TYPE = 'application/x-nengyongbot-bot'
 const STATUS_FILTERS = ['busy', 'deciding', 'failed'] as const
-const FILTERS = ['unread', ...STATUS_FILTERS] as const
+const FILTERS = ['unread', ...STATUS_FILTERS, 'asleep'] as const
 type Filter = (typeof FILTERS)[number]
 const FILTER_LABELS: Record<Filter, string> = {
   unread: strings().sidebar.status.unread,
   busy: DOT_LABELS.busy,
   failed: DOT_LABELS.failed,
   deciding: DOT_LABELS.deciding,
+  asleep: DOT_LABELS.asleep,
 }
 
-/** The bot list beside the rail: a search field over the matching bots, the unread, at work or failed bots, or every section. */
+/** The bot list beside the rail: a search field over the matching bots, the unread, at work, failed or sleeping bots, or every section. */
 export function SidebarList({ onCreate }: { onCreate: () => void }) {
-  const { sidebar, statusOf } = useSidebar()
+  const { sidebar, statusOf, letGo } = useSidebar()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<{ kind: Filter; matchedWhenPressed: string[] } | null>(null)
   const needle = query.trim()
-  const isMatch = (kind: Filter, bot: Bot) =>
-    kind === 'unread' ? (sidebar.unread[bot.id] ?? 0) > 0 : dotKindOf(statusOf(bot.id)) === kind
+  const isMatch = (kind: Filter, bot: Bot) => {
+    switch (kind) {
+      case 'unread':
+        return (sidebar.unread[bot.id] ?? 0) > 0
+      case 'asleep':
+        return statusOf(bot.id).kind === 'asleep'
+      default:
+        return dotKindOf(statusOf(bot.id)) === kind
+    }
+  }
   const matching = (kind: Filter) => inSidebarOrder(sidebar).filter((bot) => isMatch(kind, bot))
   const counts: Record<Filter, number> = {
     unread: unreadTotal(sidebar),
     busy: matching('busy').length,
     failed: matching('failed').length,
     deciding: matching('deciding').length,
+    asleep: matching('asleep').length,
   }
   const toggleFilter = (kind: Filter) =>
     setFilter((current) =>
@@ -96,6 +106,7 @@ export function SidebarList({ onCreate }: { onCreate: () => void }) {
             (bot) => isMatch(filter.kind, bot) || filter.matchedWhenPressed.includes(bot.id),
           )}
           onClear={() => setFilter(null)}
+          onLetGo={filter.kind === 'asleep' ? letGo : undefined}
         />
       )}
       {!needle && !filter && <Sections />}
@@ -129,7 +140,7 @@ function FilterChip({
       }
       data-kind={kind}
       onClick={onToggle}
-      className="flex h-6 shrink-0 overflow-hidden rounded-full text-xs font-medium tabular-nums aria-pressed:ring-1 aria-pressed:ring-current data-[kind=busy]:bg-working/12 data-[kind=busy]:text-working data-[kind=deciding]:bg-accent/10 data-[kind=deciding]:text-accent data-[kind=failed]:bg-danger/10 data-[kind=failed]:text-danger data-[kind=unread]:bg-accent/10 data-[kind=unread]:text-accent"
+      className="flex h-6 shrink-0 overflow-hidden rounded-full text-xs font-medium tabular-nums aria-pressed:ring-1 aria-pressed:ring-current data-[kind=busy]:bg-working/12 data-[kind=busy]:text-working data-[kind=deciding]:bg-accent/10 data-[kind=deciding]:text-accent data-[kind=failed]:bg-danger/10 data-[kind=failed]:text-danger data-[kind=unread]:bg-accent/10 data-[kind=unread]:text-accent data-[kind=asleep]:bg-muted/14 data-[kind=asleep]:text-soft"
     >
       <span className="flex items-center gap-1 px-1.5">
         {kind === 'unread' ? (
@@ -143,16 +154,19 @@ function FilterChip({
   )
 }
 
+/** onLetGo: each row offers it on hover, for the list of sleeping bots */
 function FilteredBots({
   label,
   count,
   bots,
   onClear,
+  onLetGo,
 }: {
   label: string
   count: number
   bots: Bot[]
   onClear: () => void
+  onLetGo?: (bot: Bot) => void
 }) {
   const { sidebar } = useSidebar()
   return (
@@ -166,9 +180,22 @@ function FilteredBots({
       {bots.length === 0 && (
         <p className="px-3 py-10 text-center text-sm text-muted">{strings().sidebar.list.noneOfKind(label)}</p>
       )}
-      {bots.map((bot) => (
-        <BotRow key={bot.id} bot={bot} dimmed={sidebar.hidden.includes(bot.id)} />
-      ))}
+      {bots.map((bot) =>
+        onLetGo ? (
+          <div key={bot.id} className="group/row relative">
+            <BotRow bot={bot} dimmed={sidebar.hidden.includes(bot.id)} />
+            <button
+              aria-label={strings().sidebar.menu.letGoTitle(bot.name)}
+              onClick={() => onLetGo(bot)}
+              className="absolute top-1/2 right-2.5 h-6.5 -translate-y-1/2 rounded-full bg-surface px-2.5 text-xs text-danger opacity-0 shadow-ring transition-opacity duration-150 group-hover/row:opacity-100 focus-visible:opacity-100"
+            >
+              {strings().sidebar.menu.letGo}
+            </button>
+          </div>
+        ) : (
+          <BotRow key={bot.id} bot={bot} dimmed={sidebar.hidden.includes(bot.id)} />
+        ),
+      )}
     </div>
   )
 }
@@ -349,7 +376,8 @@ function BotRow({ bot, dimmed = false }: { bot: Bot; dimmed?: boolean }) {
         <span className="flex min-w-0 items-center gap-2">
           <span
             data-unread={entry.unread > 0 || undefined}
-            className="flex-1 truncate text-md data-unread:font-semibold"
+            data-asleep={entry.status.kind === 'asleep' || undefined}
+            className="flex-1 truncate text-md data-asleep:text-soft data-unread:font-semibold"
           >
             {bot.name}
           </span>

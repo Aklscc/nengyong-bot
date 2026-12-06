@@ -6,6 +6,9 @@ export const sidebar: Strings['sidebar'] = {
     busy: 'Working',
     failed: 'Failed',
     idle: 'Idle',
+    asleep: 'Asleep',
+    quiet: (days) => `Quiet for ${plural(days, 'day')}`,
+    unused: (days) => `Made ${plural(days, 'day')} ago, never used`,
     unread: 'Unread',
     deciding: 'Waiting on you',
     decidingCount: (count) => `Waiting on you · ${count}`,
@@ -20,6 +23,7 @@ export const sidebar: Strings['sidebar'] = {
     routines: 'Routines',
     next: (when) => `Next ${when}`,
     lastReply: 'Last reply',
+    wakeHint: 'Opening its chat won’t wake it; saying something will. No longer needed? Right-click to let it go.',
   },
   list: {
     search: 'Search bots',

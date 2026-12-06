@@ -156,7 +156,7 @@ function fakeBridge(hasModel = true): NengyongBotBridge {
     miniAppHtml: vi.fn(async () => ''),
     history: vi.fn(async () => []),
     deleteMessages: vi.fn(async () => {}),
-    previews: vi.fn(async () => ({ repo: '明天 **10 点** 开会，见 [CEO](bot:chief)' })),
+    previews: vi.fn(async () => ({ repo: { reply: '明天 **10 点** 开会，见 [CEO](bot:chief)', lastAt: Date.now() } })),
     panel: vi.fn(async () => ({
       duty: dutyOf(''),
       routines: [],

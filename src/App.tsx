@@ -6,6 +6,7 @@ import { isUnfinished, type NengyongBotBridge } from '../shared/bridge'
 import { latestVersion, type MiniApp } from '../shared/miniApp'
 import type { SidebarState } from '../shared/sidebar'
 import { BotPanel } from './bot/BotPanel'
+import { asleepOf } from './asleep'
 import { BotActivityContext, useBotActivities } from './bot/botActivity'
 import { PanelFrame } from './bot/PanelFrame'
 import { PanelWidth } from './bot/PanelResizer'
@@ -120,7 +121,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
     },
     onEntry: (id, entry, before) => {
       if (entry.kind === 'bot' && (id !== bot.id || !document.hasFocus())) setSidebar((state) => addUnread(state, id))
-      notices.onEntry(id, bot.id, entry, before, preferences.isDebug)
+      notices.onEntry(id, bot.id, entry, before, preferences.isDebug, asleepOf(id, harness.thread(id), entry.at))
     },
     onTrace: (id, trace, before) => {
       if (preferences.isDebug) notices.onTrace(id, bot.id, trace, before)

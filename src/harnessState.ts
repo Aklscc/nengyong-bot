@@ -1,4 +1,4 @@
-import type { Activity, Entry, HarnessEvent, PanelData, TasksAndRoutines } from '../shared/bridge'
+import type { Activity, Entry, HarnessEvent, PanelData, Preview, TasksAndRoutines } from '../shared/bridge'
 import type { ContextView, Trace } from '../shared/debug'
 import { dutyOf } from '../shared/duty'
 import type { TaskProcess } from '../shared/taskProcess'
@@ -15,6 +15,7 @@ export interface Thread {
   error?: string
   progress?: Progress // set while a turn is running
   preview: string // the last reply, for the sidebar
+  lastAt?: number | null // when its chat last had an entry; null: never; undefined: not read yet
   decisions?: number // asks in its chat waiting on the user, as the harness counts them; undefined until it said
   panel: PanelData
   context: ContextView | null // what its chat sends the model, for debug mode
@@ -59,7 +60,7 @@ export type ThreadEvent =
   // stamped by the listener, so the reducer needs neither the clock nor a random number
   | { kind: 'busy'; botId: string; busy: boolean; runId: string; since: number; draw: number }
   | { kind: 'loaded'; botId: string; entries: Entry[]; panel: PanelData }
-  | { kind: 'previews'; previews: Record<string, string> }
+  | { kind: 'previews'; previews: Record<string, Preview> }
   | { kind: 'tasks-and-routines'; byBot: Record<string, TasksAndRoutines> }
   | { kind: 'decision-counts'; counts: Record<string, number> }
   | { kind: 'sent'; botId: string }
@@ -90,9 +91,10 @@ export function harnessState(state: Threads, event: ThreadEvent): Threads {
   switch (event.kind) {
     case 'entry': {
       const entries = merge(threadOf(state, event.botId).entries, [event.entry])
-      if (event.entry.kind !== 'bot') return patch(state, event.botId, { entries })
+      const lastAt = event.entry.at
+      if (event.entry.kind !== 'bot') return patch(state, event.botId, { entries, lastAt })
       // the committed reply replaces the streamed draft in the same render, so the bubble does not blink
-      return patch(state, event.botId, { entries, isStreaming: false, preview: event.entry.text })
+      return patch(state, event.botId, { entries, lastAt, isStreaming: false, preview: event.entry.text })
     }
     case 'streaming':
       return patch(state, event.botId, { isStreaming: event.text !== '' })
@@ -166,11 +168,11 @@ export function harnessState(state: Threads, event: ThreadEvent): Threads {
         traces: withTrace(threadOf(state, event.botId).traces, event.trace, event.botId),
       })
     case 'previews':
-      // a reply that arrived in the meantime is newer than the loaded preview
-      return Object.entries(event.previews).reduce(
-        (next, [botId, preview]) => patch(next, botId, { preview: threadOf(next, botId).preview || preview }),
-        state,
-      )
+      // a reply or an entry that arrived in the meantime is newer than the loaded preview
+      return Object.entries(event.previews).reduce((next, [botId, { reply, lastAt }]) => {
+        const thread = threadOf(next, botId)
+        return patch(next, botId, { preview: thread.preview || reply, lastAt: thread.lastAt ?? lastAt })
+      }, state)
     case 'decision-counts':
       // a count that came with an event in the meantime is newer than the one read at start
       return Object.entries(event.counts).reduce(

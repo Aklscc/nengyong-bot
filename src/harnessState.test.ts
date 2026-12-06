@@ -258,9 +258,32 @@ it('replaces the models the panel shows when the bot switches its chat model', (
 it('lets a reply that already arrived win over the loaded preview', () => {
   const state = run([
     { kind: 'entry', botId: 'chief', entry: reply(1, '新回复') },
-    { kind: 'previews', previews: { chief: '旧回复', flow: '已记录' } },
+    {
+      kind: 'previews',
+      previews: { chief: { reply: '旧回复', lastAt: 0 }, flow: { reply: '已记录', lastAt: 0 } },
+    },
   ])
   expect([state.chief.preview, state.flow.preview]).toEqual(['新回复', '已记录'])
+})
+
+it('learns when each chat last had an entry, or that it never had one', () => {
+  const state = run([
+    { kind: 'previews', previews: { flow: { reply: '已记录', lastAt: 40 }, draft: { reply: '', lastAt: null } } },
+  ])
+  expect([state.flow.lastAt, state.draft.lastAt]).toEqual([40, null])
+})
+
+it('moves the time of the last entry with every new one, whatever its kind', () => {
+  const state = run([{ kind: 'entry', botId: 'chief', entry: user(7, '在吗') }])
+  expect(state.chief.lastAt).toBe(7)
+})
+
+it('lets an entry that already arrived win over the loaded time of the last one', () => {
+  const state = run([
+    { kind: 'entry', botId: 'chief', entry: user(7, '在吗') },
+    { kind: 'previews', previews: { chief: { reply: '', lastAt: 3 } } },
+  ])
+  expect(state.chief.lastAt).toBe(7)
 })
 
 it('lets a count of what waits on the user that already arrived win over the startup snapshot', () => {

@@ -165,10 +165,9 @@ export function createHandlers({ home, dataDir, store, emit, window, onLanguageC
     deleteMessages: (botId, seqs) => store.deleteMessages(BotId.parse(botId), Seqs.parse(seqs)),
     previews: () =>
       Object.fromEntries(
-        store.get().roster.flatMap((id) => {
-          const reply = store.lastReply(id)
-          return reply === undefined ? [] : [[id, reply]]
-        }),
+        store
+          .get()
+          .roster.map((id) => [id, { reply: store.lastReply(id) ?? '', lastAt: store.lastEntryAt(id) ?? null }]),
       ),
     panel: (botId): PanelData => {
       const id = BotId.parse(botId)

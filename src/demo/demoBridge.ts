@@ -276,9 +276,9 @@ export function createDemoBridge(): NengyongBotBridge {
     },
     previews: async () =>
       Object.fromEntries(
-        [...transcripts].flatMap(([botId, entries]) => {
+        [...transcripts].map(([botId, entries]) => {
           const last = entries.findLast((entry) => entry.kind === 'bot')
-          return last ? [[botId, last.text]] : []
+          return [botId, { reply: last?.kind === 'bot' ? last.text : '', lastAt: entries.at(-1)?.at ?? null }]
         }),
       ),
     panel: async (botId) => ({ ...(panels.get(botId) ?? EMPTY_PANEL), skills: skillsOf(botId) }),
