@@ -122,6 +122,7 @@ function island(props: Partial<ComponentProps<typeof BotIsland>> = {}, navigatio
   const value = {
     openBot: vi.fn(),
     openFlow: vi.fn(),
+    openFlows: vi.fn(),
     openSkill: vi.fn(),
     openSkillFiles: vi.fn(),
     openMiniApp: vi.fn(),
@@ -281,7 +282,7 @@ it('opens a learned flow in the chat of the bot that learned it, whichever chat 
   island({ isDebug: false, notice }, { openBot, openFlow })
   await userEvent.click(screen.getByRole('button', { name: /学会了新流程\s*周报汇总\s*\+5 经验/ }))
   expect(openBot).toHaveBeenCalledWith('secretary')
-  expect(openFlow).toHaveBeenCalledWith('f1')
+  expect(openFlow).toHaveBeenCalledWith('secretary', 'f1')
 })
 
 const asking = (seq: number): Decision => ({

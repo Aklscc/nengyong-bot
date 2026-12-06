@@ -42,6 +42,7 @@ function renderLive(patch: Partial<TaskView> = {}, process?: TaskProcess, earlie
       value={{
         openBot: vi.fn(),
         openFlow: vi.fn(),
+        openFlows: vi.fn(),
         openSkill: vi.fn(),
         openSkillFiles: vi.fn(),
         openMiniApp: vi.fn(),

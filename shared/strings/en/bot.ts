@@ -173,6 +173,7 @@ export const bot: Strings['bot'] = {
     teachStarter: 'I’ll walk you through it once; save it as a flow when we’re done: ',
     intro: 'A way of doing things you approved, saved by the bot as a flow to follow next time.',
     title: 'Flows',
+    dialogTitle: (bot) => `${bot}’s flows`,
     teach: 'Teach it a new flow',
     teachHint: 'Walk it through once, then say “do it this way from now on”',
     inUse: 'In use',

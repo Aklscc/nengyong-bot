@@ -33,7 +33,7 @@ export function FeedTab({ botId, panel, entries, bots, onToggleRoutine }: FeedTa
       )}
       {unfinished.length > 0 && <RunningTasks botId={botId} tasks={unfinished} />}
       {panel.routines.length > 0 && (
-        <Routines routines={panel.routines} flows={panel.flows} onToggle={onToggleRoutine} />
+        <Routines botId={botId} routines={panel.routines} flows={panel.flows} onToggle={onToggleRoutine} />
       )}
       {ended.length > 0 && <RecentTasks botId={botId} tasks={ended} bots={bots} />}
     </>
@@ -117,12 +117,13 @@ const timeLabel = (at: number, format: Intl.DateTimeFormatOptions) =>
   new Date(at).toLocaleString(locale(), { timeZone: TIMEZONE, ...format })
 
 interface RoutinesProps {
+  botId: string
   routines: RoutineView[]
   flows: Flow[]
   onToggle: (id: string, isEnabled: boolean) => void
 }
 
-function Routines({ routines, flows, onToggle }: RoutinesProps) {
+function Routines({ botId, routines, flows, onToggle }: RoutinesProps) {
   return (
     <>
       <PanelSectionTitle>{strings().bot.panel.comingUp}</PanelSectionTitle>
@@ -134,7 +135,7 @@ function Routines({ routines, flows, onToggle }: RoutinesProps) {
               <span className="text-md text-ink">{routine.name}</span>
               <small className="truncate text-sm text-muted">{scheduleLabel(routine)}</small>
               <span className="flex flex-wrap gap-x-1">
-                <FlowLink flow={flows.find((flow) => flow.id === routine.flowId)} />
+                <FlowLink botId={botId} flow={flows.find((flow) => flow.id === routine.flowId)} />
                 {routine.model && <ModelTag model={routine.model} />}
               </span>
             </span>

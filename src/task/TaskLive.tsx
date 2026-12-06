@@ -62,7 +62,7 @@ export function TaskLive({ botId, task, tasks, flow, onFill }: Props) {
           <span className="truncate">{[runner.name, runner.model, task.agent?.dir].filter(Boolean).join(' · ')}</span>
         </p>
         <h2 className="mt-1.5 text-lg font-semibold text-ink">{task.title}</h2>
-        <FlowLink flow={flow} />
+        <FlowLink botId={botId} flow={flow} />
         <TaskFacts
           task={task}
           process={process}

@@ -169,6 +169,7 @@ export const bot = {
     teachStarter: '我带你做一遍，做完存成流程：',
     intro: '做过、你认可的做法，Bot 存成流程，下次照着做。',
     title: '流程',
+    dialogTitle: (bot: string) => `${bot}的流程`,
     teach: '教它一个新流程',
     teachHint: '带它做一遍，做完说“以后都这么做”',
     inUse: '正在用',

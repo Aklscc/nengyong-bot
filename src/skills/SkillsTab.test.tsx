@@ -1,5 +1,5 @@
 import { act, cleanup, screen, within } from '@testing-library/react'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import type { NengyongBotBridge } from '../../shared/bridge'
 import { createDemoBridge } from '../demo/demoBridge'
 import { renderDemoApp } from '../demo/renderDemoApp'
@@ -42,17 +42,16 @@ async function pickUpload(user: User, item: '技能文件夹' | '压缩包') {
   await user.click(await screen.findByRole('menuitem', { name: item }))
 }
 
-it('lists the skills of a bot, opens one with its scripts and uses, and goes back', async () => {
+it('opens a skill over the app with what it is for, its SKILL.md in full, its scripts and uses', async () => {
   const { user } = await openSkills(/GitHub 数据日报/)
   const list = await openCollection(user, 'anthropics/skills')
   await settle(() => user.click(list.getByRole('button', { name: /pdf.*带 3 个脚本/ })))
-  expect(within(panel()).getByRole('heading', { name: 'pdf' })).toBeInTheDocument()
-  expect(within(panel()).getByText(/v1\.3\.0 · 来自 anthropics\/skills/)).toBeInTheDocument()
-  expect(within(within(panel()).getByRole('list', { name: '带的脚本' })).getAllByRole('listitem')).toHaveLength(3)
-  expect(within(panel()).getByRole('heading', { name: 'PDF Processing Guide' })).toBeInTheDocument()
-
-  await user.click(within(panel()).getByRole('button', { name: '返回技能列表' }))
-  expect(within(panel()).getByRole('list', { name: 'anthropics/skills' })).toBeInTheDocument()
+  const dialog = within(screen.getByRole('dialog', { name: 'GitHub 数据日报的技能' }))
+  expect(dialog.getByRole('heading', { name: 'pdf' })).toBeInTheDocument()
+  expect(dialog.getByText(/v1\.3\.0 · 来自 anthropics\/skills/)).toBeInTheDocument()
+  expect(within(dialog.getByRole('list', { name: '带的脚本' })).getAllByRole('listitem')).toHaveLength(3)
+  expect(dialog.getByRole('heading', { name: 'PDF Processing Guide' })).toBeInTheDocument()
+  expect(dialog.getByRole('button', { name: 'docx', current: false })).toBeInTheDocument()
 })
 
 it('folds each collection until opened, and folds it again on a second press', async () => {
@@ -99,12 +98,17 @@ it("shows the main bot every bot's skills, under the bot that has each, folded u
   expect((await openCollection(user, 'anthropics/skills')).getAllByRole('listitem')).toHaveLength(2)
 })
 
-it("keeps the main bot's opened group open after going back from one of its skills", async () => {
+it("opens another bot's skill from the main bot's list among every bot's, and keeps its group open after", async () => {
   const { user } = await openSkills(null)
   await user.click(within(panel()).getByRole('button', { name: /GitHub 数据日报/, expanded: false }))
   const list = await openCollection(user, 'anthropics/skills')
   await settle(() => user.click(list.getByRole('button', { name: /pdf/ })))
-  await user.click(within(panel()).getByRole('button', { name: '返回技能列表' }))
+  const dialog = screen.getByRole('dialog', { name: '所有 Bot 的技能' })
+  expect(within(dialog).getByText('GitHub 数据日报的技能，你也能用')).toBeInTheDocument()
+  expect(within(dialog).getByRole('button', { name: 'changelog-writer' })).toBeInTheDocument()
+
+  await user.click(within(dialog).getByRole('button', { name: '关闭' }))
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(within(panel()).getByRole('button', { name: /GitHub 数据日报/, expanded: true })).toBeInTheDocument()
   expect(within(panel()).getByRole('button', { name: /^anthropics\/skills/, expanded: true })).toBeInTheDocument()
 })
@@ -113,21 +117,22 @@ it("shows a skill's files, SKILL.md first, and a script with a word on what runs
   const { user } = await openSkills(/GitHub 数据日报/)
   const list = await openCollection(user, 'anthropics/skills')
   await settle(() => user.click(list.getByRole('button', { name: /pdf/ })))
-  await settle(() => user.click(within(panel()).getByRole('button', { name: '看全部文件' })))
-  const dialog = screen.getByRole('dialog', { name: 'pdf 的文件' })
+  const dialog = screen.getByRole('dialog', { name: 'GitHub 数据日报的技能' })
+  await settle(() => user.click(within(dialog).getByRole('button', { name: /^文件/ })))
   const files = within(dialog).getByRole('navigation', { name: '文件' })
   expect(within(files).getAllByRole('button')[0]).toHaveAccessibleName(/SKILL\.md/)
   await settle(() => user.click(within(files).getByRole('button', { name: /fill_fillable_fields\.py/ })))
   expect(within(dialog).getByText(/后台任务会用 run_command/)).toBeInTheDocument()
 })
 
-it('removes a skill once confirmed, and says so', async () => {
+it('removes a skill from its dialog once confirmed, closing it when it was the last', async () => {
   const { user } = await openSkills(/发版助理/)
   const list = await openCollection(user, 'changelog-writer')
   await settle(() => user.click(list.getByRole('button', { name: /changelog-writer/ })))
-  await user.click(within(panel()).getByRole('button', { name: '卸载' }))
-  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '卸载' }))
-  expect(await within(panel()).findByRole('status')).toHaveTextContent('已卸载 changelog-writer')
+  await user.click(within(screen.getByRole('dialog', { name: '发版助理的技能' })).getByRole('button', { name: '卸载' }))
+  const confirm = await screen.findByRole('dialog', { name: '卸载「changelog-writer」？' })
+  await user.click(within(confirm).getByRole('button', { name: '卸载' }))
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(within(panel()).getByText('还没有技能。')).toBeInTheDocument()
 })
 

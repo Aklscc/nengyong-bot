@@ -36,7 +36,7 @@ interface Props {
 /** The back of the staff badge: the bot at its desk, what it is up to in a line below, and the next piece of furniture. */
 export function BotDesk({ bot, trust, days, panel, now, onOpenTab, onLeave }: Props) {
   const words = strings().desk.card
-  const { openFlow } = useNavigation()
+  const { openFlow, openFlows } = useNavigation()
   const activity = useBotActivity(bot.id)
   const [reaction, react] = useFlash<Reaction>()
   const [pokes, setPokes] = useState<{ count: number; recent: number[] }>({ count: 0, recent: [] })
@@ -64,7 +64,7 @@ export function BotDesk({ bot, trust, days, panel, now, onOpenTab, onLeave }: Pr
       case 'bot':
         return poke()
       case 'flow':
-        return openFlow(target.flowId)
+        return target.flowId ? openFlow(bot.id, target.flowId) : openFlows()
       case 'routines':
         return onOpenTab('feed')
       case 'library':

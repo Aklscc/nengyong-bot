@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { NengyongBotBridge } from '../../shared/bridge'
-import type { SkillReader } from './SkillFilesDialog'
+import type { SkillReader } from './SkillFiles'
 import type { SkillUpload } from './useSkillUpload'
 
 /** What the skills in the chat and the panel need of the bridge. */

@@ -211,7 +211,7 @@ export function BotIsland(props: Props) {
     if (card === 'details') {
       const openFlows = () => {
         setOpened(null)
-        navigation.openFlow(null)
+        navigation.openFlows()
       }
       const card = { bot, trust, flowCount: flows.length, onOpenFlows: openFlows, onDebugChange: toggleDebug }
       return { key: 'detail', content: <DetailCard {...card} /> }
@@ -353,7 +353,7 @@ function noticeView(
             onClick={() => {
               onDismissNotice(notice.id)
               openBot(notice.botId)
-              openFlow(notice.flowId)
+              openFlow(notice.botId, notice.flowId)
             }}
           />
         ),

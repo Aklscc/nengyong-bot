@@ -5,6 +5,7 @@ import { BotId, MAIN_BOT_ID, secretary } from '../shared/bot'
 import { isUnfinished, type NengyongBotBridge } from '../shared/bridge'
 import { latestVersion, type MiniApp } from '../shared/miniApp'
 import type { SidebarState } from '../shared/sidebar'
+import { AbilityDialog, type OpenedAbility, openedSkill } from './bot/AbilityDialog'
 import { BotPanel } from './bot/BotPanel'
 import { asleepOf } from './asleep'
 import { BotActivityContext, useBotActivities } from './bot/botActivity'
@@ -74,6 +75,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
   const [panelOpen, setPanelOpen] = usePersistentState('panelOpen', Closed)
   const panelNav = usePanelNav(() => setPanelOpen(true))
   const [skillFiles, setSkillFiles] = useState<SkillFilesTarget | null>(null)
+  const [ability, setAbility] = useState<OpenedAbility | null>(null)
   const [libraryFile, setLibraryFile] = useState<{ botId: string; path: string } | null>(null)
   const [drafts] = useState(createDrafts)
   const [sidebar, setSidebar] = useState(() => {
@@ -98,8 +100,6 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
     setSidebar((state) => markSeen(setUnread(state, id, false), [bot.id, id], now))
     notices.seen(id)
   }
-  const revealOf = ({ ref }: SkillFilesTarget) =>
-    ref.kind === 'installed' ? () => bridge.revealSkill(ref.botId, ref.name) : undefined
   const fill = (id: string, text: string) => drafts.edit(id, fillWith(text))
   // a reply links a file by its absolute path; the dialog knows it by its path in the library, as the panel lists it
   const openLibraryFile = (botId: string, path: string) =>
@@ -145,8 +145,9 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
   const viewing = front?.botId === bot.id ? thread.panel.miniApps.find((app) => app.id === front.miniAppId) : undefined
   const navigation = {
     openBot,
-    openFlow: panelNav.openFlow,
-    openSkill: panelNav.openSkill,
+    openFlow: (flowBotId: string, flowId: string) => setAbility({ kind: 'flow', botId: flowBotId, flowId }),
+    openFlows: panelNav.openFlows,
+    openSkill: (skillBotId: string, name: string) => setAbility(openedSkill(bot.id, { botId: skillBotId, name })),
     openSkillFiles: setSkillFiles,
     openMiniApp,
     openTask(ref: TaskRef | null) {
@@ -258,11 +259,18 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
               </div>
               <AnimatePresence>
                 {skillFiles && (
-                  <SkillFilesDialog
-                    target={skillFiles}
-                    reader={bridge}
-                    onReveal={revealOf(skillFiles)}
-                    onClose={() => setSkillFiles(null)}
+                  <SkillFilesDialog target={skillFiles} reader={bridge} onClose={() => setSkillFiles(null)} />
+                )}
+              </AnimatePresence>
+              <AnimatePresence>
+                {ability && (
+                  <AbilityDialog
+                    opened={ability}
+                    bots={bots}
+                    panelOf={(id) => harness.thread(id).panel}
+                    onFill={fill}
+                    onReveal={(skill) => bridge.revealSkill(skill.botId, skill.name)}
+                    onClose={() => setAbility(null)}
                   />
                 )}
               </AnimatePresence>

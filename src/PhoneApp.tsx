@@ -4,6 +4,7 @@ import { BotId, MAIN_BOT_ID } from '../shared/bot'
 import type { NengyongBotBridge } from '../shared/bridge'
 import { latestVersion, type MiniApp } from '../shared/miniApp'
 import type { SidebarState } from '../shared/sidebar'
+import { AbilityDialog, type OpenedAbility, openedSkill } from './bot/AbilityDialog'
 import { BotPanel } from './bot/BotPanel'
 import { BotActivityContext, useBotActivities } from './bot/botActivity'
 import { usePanelNav } from './bot/usePanelNav'
@@ -48,6 +49,7 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
   const [isPanelOpen, setIsPanelOpen] = useState(false)
   const panelNav = usePanelNav(() => setIsPanelOpen(true))
   const [skillFiles, setSkillFiles] = useState<SkillFilesTarget | null>(null)
+  const [ability, setAbility] = useState<OpenedAbility | null>(null)
   const [unread, setUnread] = useState<Record<string, number>>({})
   const [drafts] = useState(createDrafts)
   const [runs, dispatchRuns] = useReducer(miniAppRuns, EMPTY_RUNS)
@@ -107,8 +109,9 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
     front && front.botId === bot?.id ? thread.panel.miniApps.find((app) => app.id === front.miniAppId) : undefined
   const navigation = {
     openBot,
-    openFlow: panelNav.openFlow,
-    openSkill: panelNav.openSkill,
+    openFlow: (flowBotId: string, flowId: string) => setAbility({ kind: 'flow', botId: flowBotId, flowId }),
+    openFlows: panelNav.openFlows,
+    openSkill: (skillBotId: string, name: string) => setAbility(openedSkill(shownId, { botId: skillBotId, name })),
     openSkillFiles: setSkillFiles,
     openMiniApp,
     openTask(ref: TaskRef | null) {
@@ -169,7 +172,11 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
               </div>
               <AnimatePresence>
                 {bot && isPanelOpen && (
-                  <PhoneSheet title={strings().remote.panelTitle(bot.name)} onClose={() => setIsPanelOpen(false)}>
+                  <PhoneSheet
+                    title={strings().remote.panelTitle(bot.name)}
+                    isBehind={ability !== null}
+                    onClose={() => setIsPanelOpen(false)}
+                  >
                     <BotPanel
                       bot={bot}
                       bots={sidebar.bots}
@@ -194,6 +201,17 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
               <AnimatePresence>
                 {skillFiles && (
                   <SkillFilesDialog target={skillFiles} reader={bridge} onClose={() => setSkillFiles(null)} />
+                )}
+              </AnimatePresence>
+              <AnimatePresence>
+                {ability && (
+                  <AbilityDialog
+                    opened={ability}
+                    bots={sidebar.bots}
+                    panelOf={(id) => harness.thread(id).panel}
+                    onFill={fill}
+                    onClose={() => setAbility(null)}
+                  />
                 )}
               </AnimatePresence>
               <MiniAppHost
