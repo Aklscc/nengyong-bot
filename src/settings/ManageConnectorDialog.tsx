@@ -20,7 +20,7 @@ interface Props {
   onClose: () => void
 }
 
-/** An added connector: what it does, who can use it, how it is connected; logging in again, reconnecting, removing. */
+/** An added connector: what it does and how it is connected; logging in again, reconnecting, removing. */
 export function ManageConnectorDialog({ connectors, entry, onClose }: Props) {
   const words = strings().connectors.manage
   const status = statusOf(entry)
@@ -75,9 +75,6 @@ export function ManageConnectorDialog({ connectors, entry, onClose }: Props) {
             <ConnectorBlock title={words.can}>
               <Abilities lines={canOf(entry.id)} />
             </ConnectorBlock>
-            <ConnectorBlock title={words.who}>
-              <p className="text-sm">{words.allBots}</p>
-            </ConnectorBlock>
             <ConnectorBlock title={words.how}>
               <Facts
                 facts={[
@@ -94,14 +91,6 @@ export function ManageConnectorDialog({ connectors, entry, onClose }: Props) {
                 <McpTools tools={entry.server.tools} />
               </ConnectorBlock>
             )}
-            <ConnectorBlock title={words.who}>
-              <p className="text-sm">
-                {entry.server.bots.length > 0
-                  ? strings().connectors.page.names(entry.server.bots)
-                  : strings().connectors.page.noBot}
-              </p>
-              <p className="mt-1 text-xs text-muted">{words.whoHint}</p>
-            </ConnectorBlock>
             <ConnectorBlock title={words.how}>
               <pre className="overflow-x-auto rounded-md bg-bubble px-3 py-2.5 font-mono text-xs leading-5">
                 {entry.server.config}
