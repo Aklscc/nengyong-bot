@@ -13,7 +13,7 @@ interface Props {
 
 /** Where a card or a question sits in the chat: one line that opens it on the island, then what became of it. */
 export function AskLine({ ask, outcome, onOpen }: Props) {
-  const { bots } = useMentions()
+  const { bots, chatBotId } = useMentions()
   if (outcome)
     return (
       <p className="flex w-fit max-w-full items-center gap-2 rounded-xl bg-surface px-3.5 py-2.5 text-sm text-muted shadow-ring">
@@ -30,7 +30,7 @@ export function AskLine({ ask, outcome, onOpen }: Props) {
       <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent/12">
         <Icon name={ASK_KINDS[ask.kind].icon} size={14} />
       </span>
-      <span className="min-w-0 truncate">{askTitle(ask, bots)}</span>
+      <span className="min-w-0 truncate">{askTitle(ask, bots, chatBotId)}</span>
       <span className="shrink-0 text-muted">· {strings().chat.asks.waiting}</span>
     </button>
   )

@@ -65,9 +65,7 @@ it('shows the duty the bot proposes in full from the island, and lists it in the
   await user.click(within(panel()).getByRole('button', { name: /规划职责/ }))
   await user.click(screen.getByRole('button', { name: '发送' }))
   const messages = screen.getByTestId('messages')
-  await user.click(
-    await within(messages).findByRole('button', { name: /GitHub 数据日报 的职责 · 第 1 版/ }, { timeout: 3000 }),
-  )
+  await user.click(await within(messages).findByRole('button', { name: /^职责 · 第 1 版/ }, { timeout: 3000 }))
   await user.click(screen.getByRole('button', { name: /看一看/ }))
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '定下来' }))
   expect(await within(messages).findByText('职责定下来了 · 第 1 版')).toBeInTheDocument()

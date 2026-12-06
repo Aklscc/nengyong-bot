@@ -15,13 +15,14 @@ import { useLightDismiss } from '../ui/useLightDismiss'
 import { type Navigation, useNavigation } from '../NavigationContext'
 import { AskCard } from './AskCard'
 import { AskDialog } from './AskDialog'
-import { AsksTail } from './AsksTail'
+import { AgendaCard } from './AgendaCard'
+import { AgendaTail } from './AgendaTail'
 import { contextTokens, liveTokens } from './contextTokens'
 import { DebugCard, type DebugTab } from './DebugCard'
 import { DetailCard } from './DetailCard'
 import { Island } from './Island'
 import type { Notice } from './islandNotices'
-import { BusyRow, FlowSavedRow, IdleRow, NoticeRow, SkillLearnedRow, TaskEndedRow, TasksRow } from './IslandRows'
+import { AvatarRow, BusyRow, FlowSavedRow, IdleRow, NoticeRow, SkillLearnedRow, TaskEndedRow } from './IslandRows'
 import { LevelUpCard } from './LevelUpCard'
 import { ReplyCard } from './ReplyCard'
 import { trustOf } from '../../shared/trust'
@@ -66,8 +67,9 @@ interface View {
 type AskNotice = Extract<Notice, { kind: 'ask' }>
 
 /**
- * The island of one bot's chat: its level at rest, its background tasks, news as it comes, the details on a click, and
- * what waits on the user: told after the bot at rest, one ask at a time once opened.
+ * The island of one bot's chat: its level at rest, news as it comes, the details on a click, and what it has on hand
+ * (what waits on the user, its background tasks): one line after its avatar at rest, a list once opened, one ask at a
+ * time on a card.
  */
 export function BotIsland(props: Props) {
   const {
@@ -87,7 +89,8 @@ export function BotIsland(props: Props) {
   } = props
   const { decisions, accent, onAnswerDuty } = props
   const navigation = useNavigation()
-  const [isExpanded, setIsExpanded] = useState(false)
+  // the card the island opened on, in whose chat: the island stays as the chat turns to another bot
+  const [opened, setOpened] = useState<{ botId: string; card: 'details' | 'agenda' } | null>(null)
   const [tab, setTab] = useState<DebugTab>('context')
   const [toggledDebug, flashToggledDebug] = useFlash<boolean>() // what debug mode was just turned to
   const [settledBotId, flashAllSettled] = useFlash<string>() // the bot whose last ask was just answered
@@ -99,14 +102,18 @@ export function BotIsland(props: Props) {
   const looked = looking?.botId === bot.id ? pending.find(({ seq }) => seq === looking.seq) : undefined
   const isAllSettled = settledBotId === bot.id
   const isIgnoredLast = ignored !== undefined && pending.length === 0
-  const isHeld = isExpanded || shown !== undefined || isAllSettled || isIgnoredLast || toggledDebug !== undefined
+  const hasAgenda = pending.length + running.length > 0
+  const isStale = opened !== null && (opened.botId !== bot.id || (opened.card === 'agenda' && !hasAgenda))
+  if (isStale) setOpened(null)
+  const card = isStale ? null : (opened?.card ?? null)
+  const isHeld = card !== null || shown !== undefined || isAllSettled || isIgnoredLast || toggledDebug !== undefined
   const shownNotice = isHeld ? undefined : notice
   // a new ask of another chat, or one no longer waiting, has nothing to show: it goes at once
   const isGone =
     shownNotice?.kind === 'ask' && (shownNotice.botId !== bot.id || !pending.some(({ seq }) => seq === shownNotice.seq))
   useAutoDismiss(shownNotice?.id, shownNotice && !isGone ? NOTICE_MS[shownNotice.kind] : 0, onDismissNotice)
-  useLightDismiss(ref, isExpanded || shown !== undefined, () => {
-    setIsExpanded(false)
+  useLightDismiss(ref, card !== null || shown !== undefined, () => {
+    setOpened(null)
     decisions.show(null)
   })
   useKeyDown(shown !== undefined, (event) => {
@@ -117,12 +124,12 @@ export function BotIsland(props: Props) {
 
   const toggleDebug = (isOn: boolean) => {
     onDebugChange(isOn)
-    setIsExpanded(false)
+    setOpened(null)
     flashToggledDebug(isOn)
   }
   const openOn = (next: DebugTab) => {
     setTab(next)
-    setIsExpanded(true)
+    setOpened({ botId: bot.id, card: 'details' })
   }
   const expand = () => openOn('context')
   const openTrace = () => openOn('trace')
@@ -136,6 +143,7 @@ export function BotIsland(props: Props) {
         decision={decision}
         pending={pending}
         bots={bots}
+        chatBotId={bot.id}
         onShow={decisions.show}
         onAnswer={(answer) => {
           if (decisions.answer(decision.seq, answer) && pending.length === 1) flashAllSettled(bot.id)
@@ -157,7 +165,25 @@ export function BotIsland(props: Props) {
     }
     return decision && { key: `ask-${seq}`, content: askCard(decision, keep) }
   }
-  const tail = <AsksTail pending={pending} bots={bots} onOpen={decisions.show} />
+  const processOf = (taskId: string) => processes[taskId]
+  const openTask = (taskId: string) => navigation.openTask({ botId: bot.id, taskId })
+  const openAgenda = () => {
+    const [ask] = pending
+    const [task] = running
+    if (pending.length + running.length > 1) return setOpened({ botId: bot.id, card: 'agenda' })
+    if (ask) return decisions.show(ask.seq)
+    if (task) openTask(task.id)
+  }
+  const tail = hasAgenda && (
+    <AgendaTail
+      asks={pending}
+      tasks={running}
+      bots={bots}
+      chatBotId={bot.id}
+      processOf={processOf}
+      onOpen={openAgenda}
+    />
+  )
   const withTail = ({ key, content }: View): View => ({
     key,
     content: (
@@ -176,22 +202,35 @@ export function BotIsland(props: Props) {
         : { icon: 'close' as const, title: words.debugOff, detail: words.debugOffDetail }
       return { key: `debug-toggled-${toggledDebug}`, content: <NoticeRow {...row} tone="quiet" /> }
     }
-    if (isExpanded && isDebug) {
+    if (card === 'details' && isDebug) {
       const card = { bot, trust, entries, context, traces, tab, onTab: setTab, onDebugChange: toggleDebug }
       return { key: 'detail', content: <DebugCard {...card} /> }
     }
-    if (isExpanded) {
+    if (card === 'details') {
       const openFlows = () => {
-        setIsExpanded(false)
+        setOpened(null)
         navigation.openFlow(null)
       }
       const card = { bot, trust, flowCount: flows.length, onOpenFlows: openFlows, onDebugChange: toggleDebug }
       return { key: 'detail', content: <DetailCard {...card} /> }
     }
+    if (card === 'agenda') {
+      const close = () => setOpened(null)
+      const agenda = { bot, trust, bots, asks: pending, tasks: running, processOf }
+      const onAsk = (seq: number) => {
+        close()
+        decisions.show(seq)
+      }
+      const onTask = (taskId: string) => {
+        close()
+        openTask(taskId)
+      }
+      return { key: 'agenda', content: <AgendaCard {...agenda} onAsk={onAsk} onTask={onTask} /> }
+    }
     if (shown) return { key: `ask-${shown.seq}`, content: askCard(shown) }
     if (isAllSettled)
       return { key: 'all-settled', content: <NoticeRow icon="check" title={strings().island.asks.allDone} /> }
-    if (ignored && pending.length === 0) return ignoredView(ignored, bots, decisions.undoIgnore)
+    if (ignored && pending.length === 0) return ignoredView(ignored, bots, bot.id, decisions.undoIgnore)
     const actions = { ...navigation, bot, bots, onDismissNotice, onOpenTrace: openTrace, onAsk: newAsk }
     const news = shownNotice && noticeView(shownNotice, actions)
     if (news) return news
@@ -205,22 +244,9 @@ export function BotIsland(props: Props) {
     }
     const fill =
       isDebug && context ? { tokens: contextTokens(context).total, windowTokens: context.windowTokens } : undefined
-    if (running.length)
-      return withTail({
-        key: 'tasks',
-        content: (
-          <TasksRow
-            bot={bot}
-            trust={trust}
-            tasks={running}
-            processOf={(taskId) => processes[taskId]}
-            fill={fill}
-            onClick={expand}
-            onOpen={(taskId) => navigation.openTask(taskId ? { botId: bot.id, taskId } : null)}
-          />
-        ),
-      })
-    return withTail({ key: 'idle', content: <IdleRow bot={bot} trust={trust} fill={fill} onClick={expand} /> })
+    if (hasAgenda)
+      return withTail({ key: 'avatar', content: <AvatarRow bot={bot} trust={trust} fill={fill} onClick={expand} /> })
+    return { key: 'idle', content: <IdleRow bot={bot} trust={trust} fill={fill} onClick={expand} /> }
   }
   const { key, content } = view()
 
@@ -244,12 +270,12 @@ export function BotIsland(props: Props) {
 }
 
 /** The last ask waiting was just ignored: the island says so, with a way back, for as long as that way stays open. */
-function ignoredView(decision: Decision, bots: Bot[], onUndo: () => void): View {
+function ignoredView(decision: Decision, bots: Bot[], chatBotId: string, onUndo: () => void): View {
   const words = strings().island.asks
   return {
     key: `ignored-${decision.seq}`,
     content: (
-      <NoticeRow icon="eyeOff" tone="quiet" title={words.ignored} detail={askTitle(decision.ask, bots)}>
+      <NoticeRow icon="eyeOff" tone="quiet" title={words.ignored} detail={askTitle(decision.ask, bots, chatBotId)}>
         <button
           type="button"
           onClick={onUndo}

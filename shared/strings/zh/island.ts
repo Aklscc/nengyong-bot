@@ -69,6 +69,10 @@ export const island = {
     open: '打开',
     later: '稍后',
   },
+  agenda: {
+    count: (count: number) => `${count} 件事`,
+    decide: '等你决策',
+  },
   asks: {
     waiting: (count: number) => `${count} 件等你决定`,
     previous: '上一件',

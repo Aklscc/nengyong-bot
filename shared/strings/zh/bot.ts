@@ -154,6 +154,7 @@ export const bot = {
     adjustStarter: '我们重新过一遍你的职责：',
     offer: {
       title: (name: string, version: number) => `${name} 的职责 · 第 ${version} 版`,
+      ownTitle: (version: number) => `职责 · 第 ${version} 版`,
       changes: '这次改了',
       decline: '先不定',
       accept: '定下来',

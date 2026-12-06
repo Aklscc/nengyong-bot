@@ -158,6 +158,7 @@ export const bot: Strings['bot'] = {
     adjustStarter: "Let's go over your duty again: ",
     offer: {
       title: (name, version) => `${name}'s duty · version ${version}`,
+      ownTitle: (version) => `Duty · version ${version}`,
       changes: 'What changed',
       decline: 'Not yet',
       accept: 'Agree',

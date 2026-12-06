@@ -71,6 +71,10 @@ export const island: Strings['island'] = {
     open: 'Open',
     later: 'Later',
   },
+  agenda: {
+    count: (count) => plural(count, 'thing'),
+    decide: 'Your call',
+  },
   asks: {
     waiting: (count) => `${count} waiting on you`,
     previous: 'Previous',

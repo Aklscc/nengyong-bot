@@ -96,17 +96,8 @@ const NOTHING_WAITS: Decisions = {
   undoIgnore: vi.fn(),
 }
 
-function island(props: Partial<ComponentProps<typeof BotIsland>> = {}, navigation: Partial<Navigation> = {}) {
-  const value = {
-    openBot: vi.fn(),
-    openFlow: vi.fn(),
-    openSkill: vi.fn(),
-    openSkillFiles: vi.fn(),
-    openMiniApp: vi.fn(),
-    openTask: vi.fn(),
-    ...navigation,
-  }
-  return render(
+function islandOf(props: Partial<ComponentProps<typeof BotIsland>> = {}) {
+  return (
     <BotIsland
       bot={MAIN_BOT}
       bots={[MAIN_BOT]}
@@ -123,9 +114,23 @@ function island(props: Partial<ComponentProps<typeof BotIsland>> = {}, navigatio
       onDebugChange={vi.fn()}
       decisions={NOTHING_WAITS}
       {...props}
-    />,
-    { wrapper: ({ children }) => <NavigationContext value={value}>{children}</NavigationContext> },
+    />
   )
+}
+
+function island(props: Partial<ComponentProps<typeof BotIsland>> = {}, navigation: Partial<Navigation> = {}) {
+  const value = {
+    openBot: vi.fn(),
+    openFlow: vi.fn(),
+    openSkill: vi.fn(),
+    openSkillFiles: vi.fn(),
+    openMiniApp: vi.fn(),
+    openTask: vi.fn(),
+    ...navigation,
+  }
+  return render(islandOf(props), {
+    wrapper: ({ children }) => <NavigationContext value={value}>{children}</NavigationContext>,
+  })
 }
 
 it('shows how much context the chat sends, in debug mode only', () => {
@@ -285,12 +290,43 @@ const asking = (seq: number): Decision => ({
   ask: { kind: 'question', question: { question: `第 ${seq} 件要不要做？`, answers: ['做', '不做'] } },
 })
 
-it('says after the bot how many asks wait, and opens on the oldest', async () => {
+it('says after the bot how many asks wait, and opens the one picked from their list', async () => {
   const user = userEvent.setup()
   const show = vi.fn()
   island({ isDebug: false, decisions: { ...NOTHING_WAITS, pending: [asking(4), asking(9)], show } })
   await user.click(screen.getByRole('button', { name: '2 件等你决定' }))
+  await user.click(screen.getByRole('button', { name: /第 9 件要不要做？\s*等你决策/ }))
+  expect(show).toHaveBeenCalledWith(9)
+})
+
+it('opens the one ask waiting straight from the island', async () => {
+  const user = userEvent.setup()
+  const show = vi.fn()
+  island({ isDebug: false, decisions: { ...NOTHING_WAITS, pending: [asking(4)], show } })
+  await user.click(screen.getByRole('button', { name: '第 4 件要不要做？' }))
   expect(show).toHaveBeenCalledWith(4)
+})
+
+it('gives the line to what waits on the user, folds the task beside it and lists both once opened', async () => {
+  const user = userEvent.setup()
+  const openTask = vi.fn()
+  const task = {
+    id: 't1',
+    title: '整理竞品',
+    status: 'running' as const,
+    statusText: '读网页',
+    createdAt: Date.now(),
+    endedAt: null,
+    requestedBy: null,
+    isRoutine: false,
+  }
+  island({ isDebug: false, tasks: [task], decisions: { ...NOTHING_WAITS, pending: [asking(4)] } }, { openTask })
+  expect(screen.queryByText('CEO')).not.toBeInTheDocument()
+  expect(screen.queryByText('整理竞品')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /^第 4 件要不要做？/ }))
+  expect(screen.getByText('2 件事')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /^整理竞品/ }))
+  expect(openTask).toHaveBeenCalledWith({ botId: MAIN_BOT.id, taskId: 't1' })
 })
 
 it('pages through the asks waiting with its arrows and the arrow keys', async () => {
@@ -332,7 +368,7 @@ it('opens on a new ask of its own chat, and lets one of another chat go unseen',
   await waitFor(() => expect(onDismissNotice).toHaveBeenCalledWith(8))
 })
 
-it('counts the tasks it runs, the ones queued and the silent ones, and opens the list of them', async () => {
+it('counts the tasks it runs, the ones queued and the silent ones, and lists them on the island', async () => {
   const user = userEvent.setup()
   const openTask = vi.fn()
   const now = Date.now()
@@ -347,10 +383,54 @@ it('counts the tasks it runs, the ones queued and the silent ones, and opens the
   }
   const tasks = [
     { ...task, id: 't1', status: 'running' as const },
-    { ...task, id: 't2', status: 'running' as const, heardAt: now - 3 * 60_000 },
+    { ...task, id: 't2', title: '写周报', status: 'running' as const, heardAt: now - 3 * 60_000 },
     { ...task, id: 't3', status: 'waiting' as const },
   ]
   island({ tasks }, { openTask })
   await user.click(screen.getByRole('button', { name: '2 个在跑 · 1 个排队 · 1 个没动静' }))
-  expect(openTask).toHaveBeenCalledWith(null)
+  expect(openTask).not.toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: /^整理竞品\s*排队中$/ })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /^写周报\s*0:0\d$/ }))
+  expect(openTask).toHaveBeenCalledWith({ botId: MAIN_BOT.id, taskId: 't2' })
+})
+
+const runningTask = (id: string, title: string) => ({
+  id,
+  title,
+  status: 'running' as const,
+  statusText: '',
+  createdAt: Date.now(),
+  endedAt: null,
+  requestedBy: null,
+  isRoutine: false,
+})
+
+it('closes the list once nothing is left on hand, and keeps it closed for the next task', async () => {
+  const user = userEvent.setup()
+  const tasks = [runningTask('t1', '整理竞品'), runningTask('t2', '写周报')]
+  const { rerender } = island({ isDebug: false, tasks })
+  await user.click(screen.getByRole('button', { name: /2 个在跑/ }))
+  expect(screen.getByText('2 件事')).toBeInTheDocument()
+  rerender(islandOf({ isDebug: false, tasks: [] }))
+  rerender(islandOf({ isDebug: false, tasks: [runningTask('t3', '查数据'), ...tasks] }))
+  expect(screen.queryByText('3 件事')).not.toBeInTheDocument()
+})
+
+it('leaves the list behind when the chat turns to another bot', async () => {
+  const user = userEvent.setup()
+  const writer = { ...MAIN_BOT, id: 'writer', name: '写手' }
+  const tasks = [runningTask('t1', '整理竞品'), runningTask('t2', '写周报')]
+  const { rerender } = island({ isDebug: false, tasks })
+  await user.click(screen.getByRole('button', { name: /2 个在跑/ }))
+  rerender(islandOf({ isDebug: false, bot: writer, bots: [MAIN_BOT, writer], tasks }))
+  await waitFor(() => expect(screen.queryByText('2 件事')).not.toBeInTheDocument())
+  rerender(islandOf({ isDebug: false, tasks }))
+  expect(await screen.findByRole('button', { name: /2 个在跑/ })).toBeInTheDocument()
+  expect(screen.queryByText('2 件事')).not.toBeInTheDocument()
+})
+
+it('says how many tasks are folded beside an ask, not only a bare count', () => {
+  const tasks = [runningTask('t1', '整理竞品'), runningTask('t2', '写周报')]
+  island({ isDebug: false, tasks, decisions: { ...NOTHING_WAITS, pending: [asking(4)] } })
+  expect(screen.getByRole('button', { name: '第 4 件要不要做？2 个在跑' })).toBeInTheDocument()
 })
