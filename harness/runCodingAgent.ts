@@ -70,10 +70,19 @@ export async function runCodingAgent(
   return outcomeOf(cli, state, { ...ended, isTimedOut: timeout.aborted, isStopped: signal.aborted, input })
 }
 
+/**
+ * Windows spells it `Path`. A spread turns `process.env` into a plain object, where `.PATH` no longer matches, so callers
+ * looking for the search path would find none. Give it one spelling everywhere.
+ */
+export function normalizePathKey(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(env).map(([name, value]) => [name.toLowerCase() === 'path' ? 'PATH' : name, value]))
+}
+
 /** The environment of the user's terminal: the keys, proxies and addresses their CLIs are set up with. */
 export async function codingAgentEnv(): Promise<NodeJS.ProcessEnv> {
   const merged = { ...process.env, ...(await loginShellEnv()) }
-  return Object.fromEntries(Object.entries(merged).filter(([name]) => !NOT_PASSED_ON.has(name)))
+  const kept = Object.fromEntries(Object.entries(merged).filter(([name]) => !NOT_PASSED_ON.has(name)))
+  return normalizePathKey(kept)
 }
 
 /** Whether Windows runs this file only through cmd.exe: npm installs a CLI there as a .cmd. */

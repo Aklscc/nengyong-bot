@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { beforeAll, expect, it, vi } from 'vitest'
 import { createCodingAgents } from './codingAgents'
+import { normalizePathKey } from './runCodingAgent'
 
 const FAKE_CLAUDE = `#!/bin/sh
 [ "$1" = "--version" ] && { echo "2.1.336 (Claude Code)"; exit 0; }
@@ -79,6 +80,17 @@ it('lists the coding agents it finds on the PATH with their versions, and the on
   expect(listed.find((agent) => agent.id === 'kimi')).toMatchObject({ kind: 'installed', version: '2.5.2' })
   expect(listed.find((agent) => agent.id === 'agy')).toEqual({ kind: 'missing', id: 'agy', name: 'Antigravity' })
   expect(agents.installed()).toContainEqual({ id: 'claude', name: 'Claude Code', canSetEffort: true })
+})
+
+it('spells PATH the same way when the environment uses Windows Path', () => {
+  const env = normalizePathKey({ Path: 'E:\\tools\\nodejs', HOME: 'C:\\Users\\u' })
+  expect(env.PATH).toBe('E:\\tools\\nodejs')
+  expect(env.Path).toBeUndefined()
+  expect(env.HOME).toBe('C:\\Users\\u')
+})
+
+it('keeps PATH unchanged when the environment already spells it right', () => {
+  expect(normalizePathKey({ PATH: '/opt/bin:/usr/bin' }).PATH).toBe('/opt/bin:/usr/bin')
 })
 
 it('runs an agent in the directory with the prompt on stdin, and returns its answer and session', async () => {
