@@ -3,11 +3,13 @@ import os from 'node:os'
 
 /** This computer's IPv4 addresses, home and office networks first: the first one is what a device is shown. */
 export function lanAddresses(): string[] {
-  // a VPN's tunnel (Clash, WireGuard, Tailscale) has no hardware address, and its address can be private while the Wi-Fi's is not
-  const isTunnel = (entry: os.NetworkInterfaceInfo) => entry.mac === '00:00:00:00:00:00'
+  // a phone can't reach a VPN tunnel (no hardware address) or a VMware, Hyper-V (WSL), VirtualBox, Parallels or Docker adapter (its vendor's MAC range), and they can hold a private address while the Wi-Fi's is not
+  const isVirtual = (entry: os.NetworkInterfaceInfo) =>
+    entry.mac === '00:00:00:00:00:00' ||
+    /^(00:50:56|00:0c:29|00:05:69|00:1c:14|00:15:5d|0a:00:27|08:00:27|00:1c:42|02:42:)/i.test(entry.mac)
   const isPrivate = (entry: os.NetworkInterfaceInfo) =>
     /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(entry.address)
-  const rank = (entry: os.NetworkInterfaceInfo) => (isTunnel(entry) ? 2 : 0) + (isPrivate(entry) ? 0 : 1)
+  const rank = (entry: os.NetworkInterfaceInfo) => (isVirtual(entry) ? 2 : 0) + (isPrivate(entry) ? 0 : 1)
   return ipv4Interfaces()
     .toSorted((a, b) => rank(a) - rank(b))
     .map((entry) => entry.address)
