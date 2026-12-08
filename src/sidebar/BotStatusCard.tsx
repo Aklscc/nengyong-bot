@@ -13,7 +13,8 @@ import { Icon } from '../ui/Icon'
 import { POP } from '../ui/motion'
 import { useNow } from '../ui/useNow'
 import { whenLabel } from '../timeLabel'
-import { type BotStatus, DOT_LABELS, dotKindOf, statusLineOf } from './botStatus'
+import { type BotStatus, DOT_LABELS, type DotKind, dotKindOf, statusLineOf } from './botStatus'
+import { asleepLabel } from '../asleep'
 import { StatusDot } from './StatusDot'
 import { strings } from '../../shared/strings'
 
@@ -50,14 +51,14 @@ export function BotStatusCard({ bot, thread, status, anchor }: Props) {
       className="pointer-events-none fixed z-20 max-h-[calc(100vh-16px)] w-[300px] overflow-hidden rounded-lg bg-surface p-3.5 text-sm shadow-pop"
     >
       <header className="flex items-center gap-2.5">
-        <BotAvatar bot={bot} size={36} />
+        <BotAvatar bot={bot} size={36} isAsleep={status.kind === 'asleep'} />
         <span className="flex min-w-0 flex-col leading-[1.4]">
           <strong className="truncate text-md font-semibold">{bot.name}</strong>
           <span
             data-kind={status.kind}
             className="text-muted data-[kind=deciding]:text-accent data-[kind=failed]:text-danger"
           >
-            {dotKind ? DOT_LABELS[dotKind] : strings().sidebar.status.idle}
+            {stateLabelOf(status, dotKind)}
           </span>
         </span>
       </header>
@@ -107,14 +108,23 @@ export function BotStatusCard({ bot, thread, status, anchor }: Props) {
           ))}
         </Part>
       )}
-      {status.kind === 'idle' && thread.preview && (
+      {status.kind === 'asleep' && <p className="mt-3 text-soft">{asleepLabel(status, now)}</p>}
+      {(status.kind === 'idle' || status.kind === 'asleep') && thread.preview && (
         <Part title={words.lastReply}>
           <p className="line-clamp-3 text-soft">{plainText(thread.preview)}</p>
         </Part>
       )}
+      {status.kind === 'asleep' && (
+        <p className="mt-3 border-t border-line pt-2.5 text-xs text-muted">{words.wakeHint}</p>
+      )}
     </motion.div>,
     document.body,
   )
+}
+
+function stateLabelOf(status: BotStatus, dotKind: DotKind | null): string {
+  if (status.kind === 'asleep') return DOT_LABELS.asleep
+  return dotKind ? DOT_LABELS[dotKind] : strings().sidebar.status.idle
 }
 
 function Part({ title, children }: { title: string; children: ReactNode }) {

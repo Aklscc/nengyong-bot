@@ -38,6 +38,7 @@ describe.skipIf(!key)('live DeepSeek', () => {
       cliTools: { rules: async () => [] },
       emit: (e) => events.push(e),
       limits: () => DEFAULT_LIMITS,
+      isOkrOn: () => true,
     })
 
     await harness.send('chief', '给我创建一个新的 bot，用来记录我认为可以流程化、但还没有具体实施的想法。')

@@ -3,6 +3,9 @@ export const sidebar = {
     busy: '在干活',
     failed: '没跑成',
     idle: '空闲',
+    asleep: '睡着了',
+    quiet: (days: number) => `${days} 天没动静`,
+    unused: (days: number) => `建好 ${days} 天，还没用过`,
     unread: '未读',
     deciding: '等你决定',
     decidingCount: (count: number) => `等你决定 · ${count} 件`,
@@ -17,6 +20,7 @@ export const sidebar = {
     routines: '例行任务',
     next: (when: string) => `下次 ${when}`,
     lastReply: '最后一句',
+    wakeHint: '点开不会叫醒它，发一句话才会。用不上了，右键让它离职。',
   },
   list: {
     search: '搜索 Bot',

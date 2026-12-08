@@ -17,5 +17,8 @@ export const clockLabel = (at: number) => CLOCK.format(at)
 /** 0–23: the hour on TIMEZONE's clock. */
 export const clockHour = (at: number) => Number(HOUR.format(at))
 
+/** 2026-12-07: the date on TIMEZONE's calendar. */
+export const calendarDate = (at: number) => ISO_DATE.format(at)
+
 /** Days since 1970-01-01 on TIMEZONE's calendar, so two moments compare by the date shown. */
-export const calendarDay = (at: number) => Date.parse(ISO_DATE.format(at)) / 86_400_000
+export const calendarDay = (at: number) => Date.parse(calendarDate(at)) / 86_400_000

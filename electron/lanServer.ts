@@ -27,6 +27,7 @@ const DEVICE_EVENTS: ReadonlySet<HarnessEvent['kind']> = new Set([
   'routines',
   'flows',
   'duty',
+  'okr-mode',
   'skills',
   'mini-apps',
   'mini-app-data',

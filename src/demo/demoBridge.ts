@@ -24,10 +24,9 @@ import {
   DEMO_MODEL_SERVICES,
   DEMO_MODELS,
   DEMO_PANELS,
-  DEMO_REVIEW_ROUTINE,
   DEMO_TRANSCRIPTS,
-  demoDutyPlan,
 } from './demoData'
+import { DEMO_REVIEW_ROUTINE, demoDutyPlan, demoOkr } from './demoDuty'
 import { demoBackup } from './demoBackup'
 import { demoLibrary } from './demoLibrary'
 import { demoConnectors } from './demoConnectors'
@@ -89,6 +88,7 @@ export function createDemoBridge(): NengyongBotBridge {
   let skills = demoSkills(Date.now()) // by the bot that has them
   const offers = new Map<string, SkillOffer>()
   const dutyOffers = new Map<string, DutyOffer>()
+  let isOkrOn = true // the demo shows a duty with its OKR
   const stopped = new Set<string>() // run ids of the replies the user stopped before they were written
   const emit = (event: HarnessEvent) => listeners.forEach((listener) => listener(event))
   const append = (botId: string, said: Said) => {
@@ -131,13 +131,13 @@ export function createDemoBridge(): NengyongBotBridge {
     append(botId, { kind: 'tool', name: 'install_skill', input: {}, output: offer })
     return words.skillOffer
   }
-  const offerDuty = (botId: string): string => {
-    const { version } = (panels.get(botId) ?? EMPTY_PANEL).duty
+  const offerDuty = (botId: string, isOkr: boolean): string => {
+    const { version, reviewRoutineId, ...current } = (panels.get(botId) ?? EMPTY_PANEL).duty
     const offer = {
       offer: newId('d'),
       botId,
       baseVersion: version,
-      plan: demoDutyPlan(),
+      plan: isOkr && version ? { ...current, okr: demoOkr() } : demoDutyPlan(),
       changes: [],
       isReviewOn: true,
     }
@@ -163,7 +163,8 @@ export function createDemoBridge(): NengyongBotBridge {
   const replyTo = (botId: string, text: string) => {
     if (text.toLowerCase().includes(LEARN_WORD)) return learnFlow(botId)
     if (text.includes(SKILL_LINK)) return offerSkill(botId)
-    if (text.includes(strings().bot.duty.planStarter)) return offerDuty(botId)
+    if (text.includes(strings().bot.duty.planStarter)) return offerDuty(botId, false)
+    if (text.includes(strings().bot.okr.draftStarter)) return offerDuty(botId, true)
     return AUTO_REPLY
   }
   // the card's answer: installs the skills ticked; either way the card is spent
@@ -276,9 +277,9 @@ export function createDemoBridge(): NengyongBotBridge {
     },
     previews: async () =>
       Object.fromEntries(
-        [...transcripts].flatMap(([botId, entries]) => {
+        [...transcripts].map(([botId, entries]) => {
           const last = entries.findLast((entry) => entry.kind === 'bot')
-          return last ? [[botId, last.text]] : []
+          return [botId, { reply: last?.kind === 'bot' ? last.text : '', lastAt: entries.at(-1)?.at ?? null }]
         }),
       ),
     panel: async (botId) => ({ ...(panels.get(botId) ?? EMPTY_PANEL), skills: skillsOf(botId) }),
@@ -315,6 +316,11 @@ export function createDemoBridge(): NengyongBotBridge {
       transcripts.set(botId, kept)
       emit({ kind: 'unignored', botId, seq })
       emit({ kind: 'decisions', botId, count: pendingDecisions(kept, Date.now()).length })
+    },
+    getOkrMode: async () => isOkrOn,
+    async setOkrMode(isOn) {
+      isOkrOn = isOn
+      emit({ kind: 'okr-mode', isOn })
     },
     async setDutyReview(botId, isOn) {
       const panel = panels.get(botId) ?? EMPTY_PANEL

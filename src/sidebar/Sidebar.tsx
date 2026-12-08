@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { type KeyboardEvent, type PointerEvent, useRef, useState } from 'react'
+import { type KeyboardEvent, type PointerEvent, type ReactNode, useRef, useState } from 'react'
 import { type Bot, newBotId } from '../../shared/bot'
 import type { SidebarState } from '../../shared/sidebar'
 import { CreateBotDialog } from '../bot/CreateBotDialog'
@@ -7,13 +7,15 @@ import type { Thread } from '../harnessState'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { ContextMenu } from '../ui/ContextMenu'
 import { PANEL_TRANSITION } from '../ui/motion'
+import { useNow } from '../ui/useNow'
+import { ELAPSED_REFRESH_MS } from '../elapsedLabel'
 import { BotStatusCard, type CardAnchor } from './BotStatusCard'
 import { botStatusOf } from './botStatus'
 import { SidebarContext } from './SidebarContext'
 import { SidebarList } from './SidebarList'
 import { SidebarRail } from './SidebarRail'
 import { resolveDrag, resolveKey, SIDEBAR_MAX, type SidebarLayout } from './sidebarLayout'
-import { sidebarMenu } from './sidebarMenu'
+import { letGoConfirmation, sidebarMenu } from './sidebarMenu'
 import { createBot } from './sidebarState'
 import { useSidebarMenus } from './useSidebarMenus'
 import { strings } from '../../shared/strings'
@@ -31,6 +33,8 @@ interface Props {
   onLayout: (next: SidebarLayout) => void
   onUsage: () => void
   onSettings: () => void
+  mainBadge?: ReactNode
+  newBotName?: string
 }
 
 /** The icon rail and the bot list beside it: the list's width (dragged live here and handed to the app on release, or keyboard), folding it away, and the overlays their parts open. */
@@ -47,11 +51,15 @@ export function Sidebar({
   onLayout,
   onUsage,
   onSettings,
+  mainBadge,
+  newBotName,
 }: Props) {
   const menus = useSidebarMenus()
   const [creating, setCreating] = useState(false)
   const [peeking, setPeeking] = useState<{ botId: string; anchor: CardAnchor } | null>(null)
-  const statusOf = (botId: string) => botStatusOf(thread(botId), sidebar.seenAt[botId] ?? 0, botId === activeId)
+  const now = useNow(ELAPSED_REFRESH_MS) // a bot falls asleep without an event saying so
+  const statusOf = (botId: string) =>
+    botStatusOf(botId, thread(botId), sidebar.seenAt[botId] ?? 0, botId === activeId, now)
   const peekedBot = peeking && sidebar.bots.find((bot) => bot.id === peeking.botId)
   const createAndOpen = (bot: Pick<Bot, 'name' | 'shape' | 'color'>) => {
     const id = newBotId()
@@ -116,6 +124,8 @@ export function Sidebar({
         setEditing: menus.setEditing,
         openBotMenu: menus.openBotMenu,
         openSectionMenu: menus.openSectionMenu,
+        letGo: (bot) => menus.setConfirmation(letGoConfirmation(bot, onSidebarChange)),
+        mainBadge,
       }}
     >
       <aside data-sidebar className="relative flex shrink-0 border-r border-line bg-side">
@@ -197,7 +207,9 @@ export function Sidebar({
           {menus.confirmation && <ConfirmDialog {...menus.confirmation} onClose={() => menus.setConfirmation(null)} />}
         </AnimatePresence>
         <AnimatePresence>
-          {creating && <CreateBotDialog onCreate={createAndOpen} onClose={() => setCreating(false)} />}
+          {creating && (
+            <CreateBotDialog initialName={newBotName} onCreate={createAndOpen} onClose={() => setCreating(false)} />
+          )}
         </AnimatePresence>
       </aside>
     </SidebarContext>

@@ -21,6 +21,8 @@ function renderChat(entries: Entry[], queued: string[] = []) {
   const navigation = {
     openBot: vi.fn(),
     openFlow: vi.fn(),
+    openFlows: vi.fn(),
+    openDuty: vi.fn(),
     openSkill: vi.fn(),
     openSkillFiles: vi.fn(),
     openMiniApp: vi.fn(),

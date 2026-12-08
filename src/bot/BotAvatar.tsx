@@ -190,11 +190,20 @@ function seedOf(id: string) {
 const MIN_ANIMATED_SIZE = 20
 const HAPPY_SPIN = { duration: 1, ease: EASE_SWIFT } as const
 
-/** Motion per activity: idle look-around, thinking sway, happy = 2 spins + bounce. */
-function motionFor(activity: BotActivity | 'idle', seed: number) {
+type Pose = BotActivity | 'idle' | 'asleep'
+
+/** Motion per pose: idle look-around, thinking sway, happy = 2 spins + bounce, asleep = still with its eyes shut. */
+function motionFor(pose: Pose, seed: number) {
   const look = 5 + seed * 3
   const loop = { repeat: Infinity, ease: 'easeInOut' } as const
-  if (activity === 'happy') {
+  if (pose === 'asleep') {
+    return {
+      body: { animate: { rotate: 0, y: 0 }, transition: { duration: 0.6 } },
+      look: { animate: { x: 0, y: 0 }, transition: { duration: 0.6 } },
+      lids: { animate: { scaleY: 0.1 }, transition: { duration: 1.2, ease: 'easeIn' as const } },
+    }
+  }
+  if (pose === 'happy') {
     return {
       body: {
         animate: { rotate: [null, 720], y: [0, -14, 0, -5, 0] },
@@ -204,7 +213,7 @@ function motionFor(activity: BotActivity | 'idle', seed: number) {
       lids: { animate: { scaleY: 0.55 }, transition: { duration: 0.15 } }, // happy squint
     }
   }
-  if (activity === 'thinking') {
+  if (pose === 'thinking') {
     return {
       body: { animate: { rotate: [-6, 6, -6], y: [0, -2, 0] }, transition: { ...loop, duration: 1.2 } },
       look: { animate: { x: [-3, 4, -3], y: -4 }, transition: { x: { ...loop, duration: 1.4 }, y: { duration: 0.3 } } },
@@ -238,13 +247,16 @@ interface Props {
   /** Idle/activity motion. Defaults on for avatars big enough to read it. */
   animated?: boolean
   badge?: ReactNode // positioned by the caller inside the avatar's box, so it moves with the avatar
+  isAsleep?: boolean // its chat has been quiet for days: eyes shut, colour drained, breathing, a z or two
 }
 
-export function BotAvatar({ bot, size, animated = size >= MIN_ANIMATED_SIZE, badge }: Props) {
+export function BotAvatar({ bot, size, animated = size >= MIN_ANIMATED_SIZE, badge, isAsleep = false }: Props) {
   const body = SHAPES[bot.shape]
   const { path, eyes, eye, legY = 82 } = body
   const activity = useBotActivity(bot.id)
-  const moves = animated ? motionFor(activity, seedOf(bot.id)) : null
+  const pose: Pose = isAsleep && activity === 'idle' ? 'asleep' : activity
+  const moves = animated || pose === 'asleep' ? motionFor(pose, seedOf(bot.id)) : null
+  const snore = pose === 'asleep' && animated && <Snore size={size} />
   const eyeY = eyes[0][1]
   const worn = (slot: OutfitSlot) => {
     const id = wornOn(bot.outfit ?? [], slot)
@@ -254,7 +266,7 @@ export function BotAvatar({ bot, size, animated = size >= MIN_ANIMATED_SIZE, bad
   if (bot.avatar) {
     return (
       <span
-        data-activity={activity}
+        data-activity={pose}
         data-avatar-of={bot.id}
         className="relative inline-flex shrink-0 motion-safe:group-hover:animate-[avatar-hop_.5s_var(--ease-sharp)]"
       >
@@ -264,8 +276,10 @@ export function BotAvatar({ bot, size, animated = size >= MIN_ANIMATED_SIZE, bad
           width={size}
           height={size}
           draggable={false}
-          className="rounded-full object-cover"
+          data-asleep={pose === 'asleep' || undefined}
+          className="rounded-full object-cover transition-[filter,opacity] duration-700 data-asleep:opacity-75 data-asleep:saturate-25"
         />
+        {snore}
         {badge}
       </span>
     )
@@ -274,21 +288,35 @@ export function BotAvatar({ bot, size, animated = size >= MIN_ANIMATED_SIZE, bad
   return (
     // group-hover hop is driven by the parent row/tile having the `group` class
     <span
-      data-activity={activity}
+      data-activity={pose}
       data-avatar-of={bot.id}
       className="relative inline-flex shrink-0 motion-safe:group-hover:animate-[avatar-hop_.5s_var(--ease-sharp)]"
     >
-      <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden="true" overflow="visible">
+      <svg
+        viewBox="0 0 100 100"
+        width={size}
+        height={size}
+        aria-hidden="true"
+        overflow="visible"
+        data-asleep={pose === 'asleep' || undefined}
+        className="transition-[filter,opacity] duration-700 data-asleep:opacity-75 data-asleep:saturate-25"
+      >
         {/* Motion defaults SVG to transform-box: fill-box, which would measure these px origins from each group's bounding box instead of the viewBox */}
         <motion.g
           style={{ originX: '50px', originY: '90px', transformBox: 'view-box' }}
           animate={moves?.body.animate}
           transition={moves?.body.transition}
         >
-          {[33, 57].map((x) => (
-            <rect key={x} x={x} y={legY} width={10} height={95 - legY} rx={5} fill="#2a2a2a" />
-          ))}
-          <path d={path} fill={bot.color} />
+          <motion.g
+            style={{ originX: '50px', originY: '95px', transformBox: 'view-box' }}
+            animate={pose === 'asleep' && animated ? BREATHING : AWAKE}
+            transition={pose === 'asleep' && animated ? BREATH : { duration: 0.4 }}
+          >
+            {[33, 57].map((x) => (
+              <rect key={x} x={x} y={legY} width={10} height={95 - legY} rx={5} fill="#2a2a2a" />
+            ))}
+            <path d={path} fill={bot.color} />
+          </motion.g>
           {eyes.map(([x, y], side) => (
             <ellipse
               key={x}
@@ -319,7 +347,43 @@ export function BotAvatar({ bot, size, animated = size >= MIN_ANIMATED_SIZE, bad
           {worn('head')}
         </motion.g>
       </svg>
+      {snore}
       {badge}
     </span>
+  )
+}
+
+const BREATHING = { scaleX: [1, 1.025, 1], scaleY: [1, 0.975, 1] }
+const AWAKE = { scaleX: 1, scaleY: 1 }
+const BREATH = { duration: 4.5, repeat: Infinity, ease: 'easeInOut' } as const
+const SNORE_MARKS = ['M2 9h3.5l-3.5 3.5h3.5', 'M8 2h5l-5 5h5'] // a small z, then a bigger one up to its right
+
+/** Two z drifting up from a sleeping avatar's top right corner, one after the other. */
+function Snore({ size }: { size: number }) {
+  const box = Math.round(size * 0.42)
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width={box}
+      height={box}
+      aria-hidden="true"
+      style={{ top: -box / 2, right: -box / 2 }}
+      className="pointer-events-none absolute text-muted"
+    >
+      {SNORE_MARKS.map((mark, index) => (
+        <motion.path
+          key={mark}
+          d={mark}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: [0, 1, 1, 0], y: [2, 0, -1, -3] }}
+          transition={{ duration: 3.2, times: [0, 0.3, 0.65, 1], repeat: Infinity, delay: 1.2 + index * 1.6 }}
+        />
+      ))}
+    </svg>
   )
 }

@@ -1,6 +1,6 @@
 import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
-import type { SkillSource, SkillView } from '../../shared/skill'
+import type { SkillView } from '../../shared/skill'
 import { strings } from '../../shared/strings'
 import { PanelCard } from '../bot/PanelCard'
 import { useNavigation } from '../NavigationContext'
@@ -9,6 +9,7 @@ import { ipcErrorMessage } from '../ipcErrorMessage'
 import { Collapsible } from '../ui/Collapsible'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { Icon } from '../ui/Icon'
+import { collectionOf } from './collectionOf'
 
 interface Props {
   skills: SkillView[] // one bot's
@@ -38,15 +39,6 @@ export function SkillCollections({ skills, botName, expanded, onToggle, onRemove
       })}
     </div>
   )
-}
-
-/**
- * A skill collection: the skills installed from one GitHub repository, or from one folder or archive on this computer.
- * The id tells two folders of one name apart; the name is what the panel shows.
- */
-function collectionOf(source: SkillSource) {
-  if (source.kind === 'github') return { id: source.repo, name: source.repo }
-  return { id: source.root, name: source.root.split(/[\\/]/).filter(Boolean).at(-1) ?? source.root }
 }
 
 interface CollectionProps extends Pick<Props, 'skills' | 'botName' | 'onRemove'> {

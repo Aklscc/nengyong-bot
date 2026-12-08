@@ -77,7 +77,7 @@ interface RowProps {
 }
 
 function BotRow({ bot, thread, seenAt, unread, now, onOpen }: RowProps) {
-  const status = botStatusOf(thread, seenAt, false)
+  const status = botStatusOf(bot.id, thread, seenAt, false, now)
   return (
     <button
       onClick={() => onOpen(bot.id)}

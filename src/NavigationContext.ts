@@ -1,12 +1,15 @@
 import { createContext, useContext } from 'react'
+import type { DutyPage } from './bot/DutyDialog'
 import type { SkillFilesTarget } from './skills/SkillFilesDialog'
 
 /** Where a click deep in the chat, the island or the panel takes the user; the desktop and a device each go there their own way. */
 export interface Navigation {
   openBot: (botId: string) => void
-  openFlow: (flowId: string | null) => void // in the panel's abilities tab; null: the list of the open bot's flows
-  openSkill: (botId: string, name: string) => void // in the panel's abilities tab
-  openSkillFiles: (target: SkillFilesTarget) => void
+  openDuty: (botId: string, page: DutyPage) => void // in a dialog over the app
+  openFlow: (botId: string, flowId: string) => void // in a dialog over the app, among the bot's other flows
+  openFlows: () => void // the list of the open bot's flows, in the panel's abilities tab
+  openSkill: (botId: string, name: string) => void // in a dialog over the app, among the skills the open bot can use
+  openSkillFiles: (target: SkillFilesTarget) => void // a skill an install card offers
   openMiniApp: (miniAppId: string, from: Element) => void // from: what it was opened from, its window grows out of it
   openTask: (task: TaskRef | null) => void // its live view in the panel's 近况; null: the list of the open bot's tasks
 }

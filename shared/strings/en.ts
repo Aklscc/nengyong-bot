@@ -9,6 +9,7 @@ import { debug } from './en/debug'
 import { demo } from './en/demo'
 import { demoApps } from './en/demoApps'
 import { desk } from './en/desk'
+import { guide } from './en/guide'
 import { devices } from './en/devices'
 import { harness } from './en/harness'
 import { identities } from './en/identities'
@@ -39,6 +40,7 @@ export const en: Strings = {
   demo,
   demoApps,
   desk,
+  guide,
   devices,
   harness,
   identities,

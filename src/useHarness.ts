@@ -24,12 +24,14 @@ interface Options {
   onBusy: (botId: string, busy: boolean) => void
   onTrace: (botId: string, trace: Trace, before: Trace | undefined) => void // before: the last report of the same run
   onOpenBot: (botId: string) => void
+  onRoutines: (botId: string, routineIds: string[], before: string[]) => void
 }
 
 /** The bots behind the bridge, on the computer and on a device: per-bot threads kept up to date by its events, and saving the sidebar. */
 export function useHarness(bridge: NengyongBotBridge, options: Options) {
   const [threads, dispatch] = useReducer(harnessState, {})
   const [limits, setLimits] = useState(DEFAULT_LIMITS)
+  const [isOkrOn, setIsOkrOn] = useState(false)
   const [streamedReplies] = useState(createStreamedReplies)
   const loaded = useRef(new Set<string>())
   const processReads = useRef(new Set<string>()) // the tasks whose process was read: the open ones and those they continue
@@ -68,6 +70,8 @@ export function useHarness(bridge: NengyongBotBridge, options: Options) {
         return options.onBotDismissed(event.botId)
       case 'open-bot':
         return options.onOpenBot(event.botId)
+      case 'okr-mode':
+        return setIsOkrOn(event.isOn)
       case 'streaming':
         if (streamedReplies.set(event.botId, event.text)) dispatch(event)
         return
@@ -75,10 +79,16 @@ export function useHarness(bridge: NengyongBotBridge, options: Options) {
         // an open task names the one it continues only once its coding agent has said the session, seconds in
         readProcesses(event.botId, unreadEarlier(event.tasks))
         return dispatch(event)
+      case 'routines':
+        options.onRoutines(
+          event.botId,
+          event.routines.map((routine) => routine.id),
+          (threads[event.botId]?.panel.routines ?? []).map((routine) => routine.id),
+        )
+        return dispatch(event)
       case 'error':
       case 'queued':
       case 'activity':
-      case 'routines':
       case 'flows':
       case 'duty':
       case 'skills':
@@ -149,6 +159,7 @@ export function useHarness(bridge: NengyongBotBridge, options: Options) {
       (error) => report(strings().app.failures.readDecisions, error),
     )
     bridge.getLimits().then(setLimits, (error) => report(strings().app.failures.readLimits, error))
+    bridge.getOkrMode().then(setIsOkrOn, (error) => report(strings().app.failures.readOkrMode, error))
     return bridge.onEvent((event) => onEvent(event))
   }, [bridge])
 
@@ -189,6 +200,8 @@ export function useHarness(bridge: NengyongBotBridge, options: Options) {
     reportFailure,
     limits,
     saveLimits: async (next: Limits) => setLimits(await bridge.setLimits(next)),
+    isOkrOn,
+    saveOkrMode: (isOn: boolean) => bridge.setOkrMode(isOn), // the okr-mode event it sends turns isOkrOn
     setRoutineEnabled(botId: string, routineId: string, isEnabled: boolean) {
       bridge.setRoutineEnabled(botId, routineId, isEnabled).catch((error) =>
         dispatch({

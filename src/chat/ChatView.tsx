@@ -33,6 +33,7 @@ import { ShareDialog } from './ShareDialog'
 import { type DraftChange, type Drafts, fillWith, useDraft } from './drafts'
 import type { StreamedReplies } from './streamedReplies'
 import { strings } from '../../shared/strings'
+import { asleepOf } from '../asleep'
 
 interface Props {
   bot: Bot
@@ -54,6 +55,7 @@ interface Props {
   onTogglePanel: () => void
   onIgnoreAsk: (seq: number, isIgnored: boolean) => Promise<boolean> // false: it failed, and the chat says why
   onUploadSkill?: (kind: SkillUploadKind) => void // absent on a device: skills are uploaded on the computer
+  header?: ReactNode
 }
 
 /** A mention clicked in `from`'s chat, scrolled to `scrollTop`, that opened `to`. */
@@ -83,6 +85,7 @@ export function ChatView({
   onTogglePanel,
   onIgnoreAsk,
   onUploadSkill,
+  header,
 }: Props) {
   const words = strings().chat.view
   const draft = useDraft(drafts, bot.id)
@@ -107,6 +110,7 @@ export function ChatView({
   const inputRef = useRef<HTMLDivElement>(null)
   const messages = chatMessages(thread, bot, sidebar.bots)
   const progress = progressOf(thread)
+  const isAsleep = asleepOf(bot.id, thread, useNow(ELAPSED_REFRESH_MS)) !== null // opening its chat does not wake it; a message does
   const last = messages.at(-1)
   const suggestions = last?.kind === 'bot' ? last.suggestions : undefined
   const carded = new Set(messages.flatMap((message) => (message.kind === 'task' ? [message.taskId] : [])))
@@ -185,6 +189,7 @@ export function ChatView({
     >
       {/* window drag area over the faded top; drag regions ignore z-order, so the island and the panel button opt out with no-drag */}
       <div className="drag pointer-events-none absolute inset-x-0 top-0 h-[52px]" />
+      {header}
       <IconButton
         icon={isPanelOpen ? 'panelOpen' : 'panel'}
         label={isPanelOpen ? words.hidePanel : words.showPanel}
@@ -266,18 +271,14 @@ export function ChatView({
           key={`${bot.id}:${draft.fills}`}
           initialDraft={draft.text}
           history={sentTexts(messages)}
-          placeholder={draft.quote ? words.replyPlaceholder : words.messagePlaceholder(bot.name)}
+          placeholder={placeholderOf(draft.quote !== null, isAsleep, bot.name)}
           quote={draft.quote ? plainText(draft.quote.text) : undefined}
           viewing={viewing && <ViewingMiniApp app={viewing} />}
           inputRef={inputRef}
           sidebar={sidebar}
           botId={bot.id}
           files={draft.files}
-          menu={composerMenu(
-            thread.panel.duty.objectives.length > 0,
-            (text) => editDraft(fillWith(text)),
-            onUploadSkill,
-          )}
+          menu={composerMenu(thread.panel.duty.version > 0, (text) => editDraft(fillWith(text)), onUploadSkill)}
           sendKey={sendKey}
           isReplying={Boolean(progress)}
           onStop={onStopReply}
@@ -353,6 +354,13 @@ function Suggestions({ texts, onPick }: { texts: string[]; onPick: (text: string
 }
 
 /** What the message box's plus offers besides attaching files: settle the duty, save a flow, upload a skill. */
+/** A quote is replied to; a sleeping bot is woken by whatever is said. */
+function placeholderOf(isQuoting: boolean, isAsleep: boolean, name: string): string {
+  const words = strings().chat.view
+  if (isQuoting) return words.replyPlaceholder
+  return isAsleep ? words.wakePlaceholder : words.messagePlaceholder(name)
+}
+
 function composerMenu(hasDuty: boolean, fill: (text: string) => void, onUploadSkill?: (kind: SkillUploadKind) => void) {
   const words = strings().chat.composer
   const duty = strings().bot.duty

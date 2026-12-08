@@ -3,6 +3,7 @@ import type { Entry } from '../../shared/bridge'
 import { askOf } from '../../shared/decisions'
 import { FlowSaved } from '../../shared/flow'
 import type { Trace } from '../../shared/debug'
+import type { Asleep } from '../asleep'
 import { fieldOf } from './changes'
 import { pointsOf, trustOf } from '../../shared/trust'
 
@@ -15,6 +16,7 @@ export type Notice =
   | { kind: 'learned'; id: number; botId: string; flowId: string; name: string; isNew: boolean; points: number } // the open bot saved a flow; botId: the chat may change before it shows
   | { kind: 'skill-learned'; id: number; botId: string; names: string[] } // the user installed skills from the open chat's card; botId: whose they are
   | { kind: 'ask'; id: number; botId: string; seq: number } // the open bot put a card or a question to the user: the island opens on it for a moment; botId: the chat may change before it shows
+  | { kind: 'woke'; id: number; botId: string; asleep: Asleep; at: number } // something new reached the open bot's chat while it slept
   // debug mode only, about the open bot's chat
   | { kind: 'remembered'; id: number; text: string }
   | { kind: 'compacted'; id: number; folded: number }
@@ -26,7 +28,16 @@ export interface Notices {
 }
 
 export type NoticeEvent =
-  | { kind: 'entry'; botId: string; activeId: string; entry: Entry; before: Entry[]; isDebug: boolean } // before: that bot's entries until now
+  // before: that bot's entries until now; asleep: how it was until this one
+  | {
+      kind: 'entry'
+      botId: string
+      activeId: string
+      entry: Entry
+      before: Entry[]
+      isDebug: boolean
+      asleep: Asleep | null
+    }
   | { kind: 'trace'; botId: string; activeId: string; trace: Trace; before: Trace | undefined } // sent in debug mode only
   | { kind: 'seen'; botId: string } // that bot's chat is open now
   | { kind: 'dismiss'; id: number }
@@ -56,11 +67,13 @@ const SavedFlow = z.object({ input: z.object({ name: z.string() }), output: Flow
 
 type NewNotice = Notice extends infer Each ? (Each extends Notice ? Omit<Each, 'id'> : never) : never
 
-function noticesFor({ botId, activeId, entry, before, isDebug }: Extract<NoticeEvent, { kind: 'entry' }>): NewNotice[] {
+function noticesFor(event: Extract<NoticeEvent, { kind: 'entry' }>): NewNotice[] {
+  const { botId, activeId, entry, before, isDebug, asleep } = event
   if (before.some((known) => known.seq === entry.seq)) return []
   if (botId !== activeId) return entry.kind === 'bot' ? [{ kind: 'reply', botId, text: entry.text }] : []
   const points = pointsOf(entry, before)
-  const news = newsOf(entry, botId, isDebug, points)
+  const woke: NewNotice[] = asleep ? [{ kind: 'woke', botId, asleep, at: entry.at }] : []
+  const news = [...woke, ...newsOf(entry, botId, isDebug, points)]
   if (!points) return news
   const from = trustOf(before).level
   const level = trustOf([...before, entry]).level
@@ -107,6 +120,7 @@ function enqueue(state: Notices, news: NewNotice): Notices {
 
 function isSameNews(notice: Notice, news: NewNotice): boolean {
   if (notice.kind === 'reply' && news.kind === 'reply') return notice.botId === news.botId
+  if (notice.kind === 'woke' && news.kind === 'woke') return notice.botId === news.botId // a turn lands several entries before the bot is known awake
   if (notice.kind === 'compacted' && news.kind === 'compacted') return true // one run can be reported twice before the first report is seen
   if (notice.kind === 'level-up' && news.kind === 'level-up')
     return notice.botId === news.botId && notice.level === news.level

@@ -1,4 +1,4 @@
-import { motion, PresenceContext } from 'motion/react'
+import { motion, type PanInfo, PresenceContext, useDragControls } from 'motion/react'
 import { createContext, type KeyboardEvent, type ReactNode, useContext, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { EASE_SHARP } from './motion'
@@ -8,6 +8,7 @@ interface Props {
   labelledBy: string // id of the element holding the title
   onClose: () => void
   className: string // size, background and corners; the rest is the same for every dialog
+  sheet?: 'front' | 'behind' // a phone's sheet: rises from the bottom edge and goes when dragged down by its handle; behind: another sheet is open over it
   onKeyDown?: (event: KeyboardEvent<HTMLDialogElement>) => void // a click on plain content focuses the dialog itself, so keys land here
   children: ReactNode
 }
@@ -19,14 +20,24 @@ const ZOOM = {
   transition: { duration: 0.2, ease: EASE_SHARP },
 }
 
+const SHEET = {
+  initial: { y: '100%' },
+  exit: { y: '100%' },
+  transition: { duration: 0.3, ease: EASE_SHARP },
+}
+// behind: stepped back and up a little, so its top edge shows above the sheet over it
+const SHEET_AT = { front: { y: 0, scale: 1 }, behind: { y: -20, scale: 0.92 } } as const
+const CLOSING_DRAG_PX = 100
+
 const EnclosingPresenceId = createContext<string | null>(null)
 
 /**
  * Native <dialog>: modal focus trap and a backdrop for free. Esc or a click on the backdrop closes it.
- * It zooms in and out while the backdrop fades, so its owner renders it straight inside an AnimatePresence.
+ * It zooms in and out (a sheet slides) while the backdrop fades, so its owner renders it straight inside an AnimatePresence.
  */
-export function Dialog({ labelledBy, onClose, className, onKeyDown, children }: Props) {
+export function Dialog({ labelledBy, onClose, className, sheet, onKeyDown, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
+  const dragControls = useDragControls()
   const presence = useContext(PresenceContext)
   const enclosingPresenceId = useContext(EnclosingPresenceId)
 
@@ -48,14 +59,27 @@ export function Dialog({ labelledBy, onClose, className, onKeyDown, children }: 
   // AGENTS.md「动画」: without its own AnimatePresence the owner unmounts the dialog before it can animate out
   if (!presence || presence.id === enclosingPresenceId) throw new Error(strings().ui.dialogOutsidePresence)
   const isClosing = !presence.isPresent
+  const moves = sheet
+    ? {
+        ...SHEET,
+        animate: SHEET_AT[sheet],
+        drag: 'y' as const,
+        dragControls,
+        dragListener: false, // only the handle starts a drag: the content scrolls
+        dragConstraints: { top: 0, bottom: 0 },
+        dragElastic: { top: 0, bottom: 1 },
+        onDragEnd: (_event: PointerEvent, info: PanInfo) => info.offset.y > CLOSING_DRAG_PX && onClose(),
+      }
+    : ZOOM
 
   return createPortal(
     <EnclosingPresenceId value={presence.id}>
       <motion.dialog
-        {...ZOOM}
+        {...moves}
         ref={ref}
         aria-labelledby={labelledBy}
         data-closing={isClosing || undefined}
+        data-sheet={sheet}
         inert={isClosing}
         onClose={onClose}
         onKeyDown={onKeyDown}
@@ -67,8 +91,17 @@ export function Dialog({ labelledBy, onClose, className, onKeyDown, children }: 
           onClose()
         }}
         onClick={(e) => e.target === e.currentTarget && onClose()} // only the backdrop is the dialog element itself
-        className={`m-auto text-ink shadow-modal backdrop:bg-black/25 backdrop:transition-opacity backdrop:duration-200 backdrop:ease-sharp starting:backdrop:opacity-0 data-closing:backdrop:opacity-0 ${className}`}
+        className={`m-auto text-ink shadow-modal data-sheet:origin-top backdrop:bg-black/25 backdrop:transition-opacity backdrop:duration-200 backdrop:ease-sharp starting:backdrop:opacity-0 data-closing:backdrop:opacity-0 ${className}`}
       >
+        {sheet && (
+          <span
+            aria-hidden
+            onPointerDown={(event) => dragControls.start(event)}
+            className="flex w-full shrink-0 touch-none justify-center pt-2 pb-1.5"
+          >
+            <span className="h-1.5 w-9 rounded-full bg-hover" />
+          </span>
+        )}
         {children}
       </motion.dialog>
     </EnclosingPresenceId>,

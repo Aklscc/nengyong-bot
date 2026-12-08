@@ -9,7 +9,7 @@ import type { ModelChoice } from '../shared/modelServices'
 import { DISMISSED_KEEP_DAYS, type SidebarState } from '../shared/sidebar'
 import { TIMEZONE } from '../shared/timezone'
 import type { CodingAgentName } from './codingAgents'
-import { DUTY_RULES, dutyText } from './duty'
+import { dutyRules, dutyText } from './duty'
 import { serversOf } from './mcp'
 import { miniAppDataPath, miniAppPath } from './miniApps'
 import type { Routine } from './routines'
@@ -78,9 +78,9 @@ const intro = (bot: BotBrain) => `你是「${bot.name}」，用户的一个 Bot�
 const nowText = (now: Date) =>
   `现在是 ${now.toLocaleString('zh-CN', { timeZone: TIMEZONE, hour12: false })}（${TIMEZONE}）。`
 
-const dutySection = (bot: BotBrain, isChat: boolean): PromptSection => ({
+const dutySection = (bot: BotBrain, isChat: boolean, isOkrOn: boolean): PromptSection => ({
   heading: '你的职责',
-  text: dutyText(bot, isChat),
+  text: dutyText(bot, isChat, isOkrOn),
 })
 
 const memorySections = (state: HarnessState, bot: BotBrain): PromptSection[] => [
@@ -128,6 +128,7 @@ export function systemSections(
   mcpConfigured: string[],
   codingAgents: CodingAgentName[],
   models: ChatModels,
+  isOkrOn: boolean,
 ): PromptSection[] {
   const mcpServers = serversOf(bot, mcpConfigured)
   const mcpRules = [
@@ -140,8 +141,8 @@ export function systemSections(
   ]
   return [
     { heading: null, text: intro(bot) },
-    { heading: '工作方式', text: chatRules(bot).join('\n') },
-    dutySection(bot, true),
+    { heading: '工作方式', text: chatRules(bot, isOkrOn).join('\n') },
+    dutySection(bot, true, isOkrOn),
     { heading: '团队里的其他 Bot', text: teamText(state, sidebar, bot.id) },
     { heading: '你的流程', text: bot.flows.length ? bot.flows.map(flowText).join('\n\n') : '暂无。' },
     { heading: '你的技能', text: skillsText(state, bot) || '暂无。' },
@@ -159,9 +160,9 @@ export function systemSections(
 }
 
 /** How the chat works: the same words every turn, whatever the bot knows or has set up. */
-const chatRules = (bot: BotBrain) => [
+const chatRules = (bot: BotBrain, isOkrOn: boolean) => [
   '- 你在聊天里负责对话和分派，你写的每一段文字都会作为一条单独的消息发给用户。简单问答、闲聊、记忆、建 Bot、管理例行任务，直接做。',
-  ...DUTY_RULES,
+  ...dutyRules(isOkrOn),
   '- 要用户拿主意的事（在几个做法里选一个，或者用户同意了你才能做），用 ask_user 问，不要在回复末尾写个问句等用户回：问句混在话里容易被看漏。回复里交代来龙去脉，问题和选项交给 ask_user；一轮只问一个。随口的确认、闲聊里的反问照常说。',
   '- 需要读写文件、上网、执行命令或多步操作的事，一律用 start_task 开后台任务：先调用 start_task，拿到返回后再用一句话告诉用户你开了任务。没调用 start_task 就不要说“我去查”“查完告诉你”：这一轮说完你就停了，不会自己接着做，只有开了的任务才会交回结论。brief 写清目标、已知信息（附相关 ref，形如 chief#12）、约束和产出形式：任务看不到这段聊天。',
   '- 你在聊天里没有执行命令的工具，但后台任务有：它能用 run_command 在用户电脑上执行 shell 命令（git、curl、数据库客户端、脚本都行），也能读写资料库之外的文件。要执行的命令开任务去跑，不要丢给用户手动执行；会删除、覆盖或改动资料库之外东西的，先问用户，同意了在 brief 里写明。',
@@ -295,6 +296,7 @@ export function taskSystem(
   cliToolRules: string[], // how to use each cli tool the user added
   flow: Flow | undefined, // the flow the task follows
   miniApp: MiniApp | undefined, // the mini app the task changes
+  isOkrOn: boolean,
   now = new Date(),
 ): string {
   const skills = skillsText(state, bot)
@@ -303,7 +305,7 @@ export function taskSystem(
       heading: null,
       text: `${intro(bot)}你正在后台执行一个任务：任务说明是你唯一的输入，它来自聊天窗口里的你或别的 Bot；用户看不到你的过程。`,
     },
-    dutySection(bot, false),
+    dutySection(bot, false, isOkrOn),
     ...memorySections(state, bot),
     ...(flow ? [{ heading: `按流程「${flow.name}」做`, text: flowText(flow) }] : []),
     ...(skills ? [{ heading: '你的技能', text: skills }] : []),

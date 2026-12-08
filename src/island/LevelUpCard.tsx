@@ -70,7 +70,7 @@ export function LevelUpCard({ bot, from, level }: { bot: Bot; from: number; leve
 }
 
 function NewOutfits({ bot, from, level }: { bot: Bot; from: number; level: number }) {
-  const outfits = unlockedBetween(from, level).filter((id) => !isUnlocked(id, from, bot.id === MAIN_BOT_ID))
+  const outfits = unlockedBetween(from, level).filter((id) => !isUnlocked(id, from, bot.id === MAIN_BOT_ID, false))
   if (outfits.length === 0) return null
   return (
     <section className="mt-3 w-full rounded-lg bg-white/8 px-3 pt-2.5 pb-3">

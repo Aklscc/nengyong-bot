@@ -10,6 +10,7 @@ export const OutfitId = z.enum([
   'goldCrown',
   'halo',
   'rainbowCrown',
+  'gradCap',
   'roundGlasses',
   'sunglasses',
   'monocle',
@@ -19,14 +20,15 @@ export const OutfitId = z.enum([
 ])
 export type OutfitId = z.infer<typeof OutfitId>
 
-/** Where each piece is worn and the trust level that unlocks it: always the first level of a tier. */
-export const OUTFITS: Record<OutfitId, { slot: OutfitSlot; from: number }> = {
+/** Where each piece is worn and what unlocks it: a trust level, always the first of a tier, or graduating from 新手指引. */
+export const OUTFITS: Record<OutfitId, { slot: OutfitSlot; from: number | 'guide' }> = {
   partyHat: { slot: 'head', from: 1 },
   bronzeCrown: { slot: 'head', from: 10 },
   silverCrown: { slot: 'head', from: 30 },
   goldCrown: { slot: 'head', from: 60 },
   halo: { slot: 'head', from: 90 },
   rainbowCrown: { slot: 'head', from: 99 },
+  gradCap: { slot: 'head', from: 'guide' },
   roundGlasses: { slot: 'face', from: 1 },
   sunglasses: { slot: 'face', from: 10 },
   monocle: { slot: 'face', from: 60 },
@@ -48,9 +50,20 @@ export function toggleOutfit(outfit: OutfitId[], id: OutfitId): OutfitId[] {
   return [...takeOff(outfit, OUTFITS[id].slot), id]
 }
 
-export const isUnlocked = (id: OutfitId, level: number, isMainBot: boolean) =>
-  level >= OUTFITS[id].from || (isMainBot && MAIN_BOT_OUTFIT.includes(id))
+export function isUnlocked(id: OutfitId, level: number, isMainBot: boolean, isGraduated: boolean) {
+  const { from } = OUTFITS[id]
+  return (from === 'guide' ? isGraduated : level >= from) || (isMainBot && MAIN_BOT_OUTFIT.includes(id))
+}
+
+/** The trust level that unlocks a piece; undefined for the one 新手指引 gives. */
+export function levelOf(id: OutfitId): number | undefined {
+  const { from } = OUTFITS[id]
+  return from === 'guide' ? undefined : from
+}
 
 /** The pieces a bot gets going up from one level to another. */
 export const unlockedBetween = (from: number, to: number) =>
-  OutfitId.options.filter((id) => OUTFITS[id].from > from && OUTFITS[id].from <= to)
+  OutfitId.options.filter((id) => {
+    const level = levelOf(id)
+    return level !== undefined && level > from && level <= to
+  })

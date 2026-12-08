@@ -87,6 +87,9 @@ export function createStore(file: string) {
   const readHistory = db.prepare(
     `select case when json_valid(data) then case when json_extract(data, '$.kind') = 'file-edit' then json_remove(data, '$.content') else data end else data end as data from entries where transcript_id = ? and ${NOT_DELETED} and case when json_valid(data) then json_extract(data, '$.kind') <> 'tool' or json_extract(data, '$.name') in ('save_flow', 'install_skill', 'propose_duty', 'ask_user') end order by seq`,
   )
+  const readLastEntryAt = db.prepare(
+    `select json_extract(data, '$.at') as at from entries where transcript_id = ? and ${NOT_DELETED} and json_valid(data) order by seq desc limit 1`,
+  )
   const readLastReply = db.prepare(
     `select data from entries where transcript_id = ? and ${NOT_DELETED} and case when json_valid(data) then json_extract(data, '$.kind') = 'bot' end order by seq desc limit 1`,
   )
@@ -216,6 +219,11 @@ export function createStore(file: string) {
     lastReply(transcriptId: string): string | undefined {
       const [entry] = parseRows(Entry, readLastReply.all(transcriptId))
       return entry?.kind === 'bot' ? entry.text : undefined
+    },
+    /** When a chat last had an entry of any kind: a sleeping bot is one whose chat has been quiet for days. */
+    lastEntryAt(transcriptId: string): number | undefined {
+      const at = readLastEntryAt.get(transcriptId)?.at
+      return typeof at === 'number' ? at : undefined
     },
     toolEntries: (botId: string, name: string) => parseRows(Entry, readToolEntries.all(botId, botId, name)),
     /** Each file a bot's tasks wrote or edited, or the user saved in its library, and when: oldest first. */

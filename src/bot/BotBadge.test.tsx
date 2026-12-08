@@ -39,6 +39,8 @@ const renderBadge = (bot: Bot, { entries = [], panel = PANEL }: { entries?: Entr
       value={{
         openBot: vi.fn(),
         openFlow,
+        openFlows: vi.fn(),
+        openDuty: vi.fn(),
         openSkill: vi.fn(),
         openSkillFiles: vi.fn(),
         openMiniApp: vi.fn(),
@@ -122,7 +124,7 @@ it('opens a flow from its binder on the shelf', async () => {
   const { openFlow } = renderBadge(createdBot)
   await swipe()
   await userEvent.click(screen.getByRole('button', { name: '流程「周报」' }))
-  expect(openFlow).toHaveBeenCalledWith('f2')
+  expect(openFlow).toHaveBeenCalledWith(createdBot.id, 'f2')
 })
 
 it('pretends to work when poked while slacking off', async () => {

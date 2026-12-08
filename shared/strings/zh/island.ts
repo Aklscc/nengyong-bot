@@ -25,6 +25,7 @@ export const island = {
     skillLearnedBy: (bot: string) => `${bot}学会了新技能`,
     flowUpdated: '流程改好了',
     view: '查看',
+    woke: '醒了',
   },
   detail: {
     levelGuide: (level: number) => `Lv.${level} 等级说明`,
@@ -68,6 +69,10 @@ export const island = {
     justNow: '刚刚',
     open: '打开',
     later: '稍后',
+  },
+  agenda: {
+    count: (count: number) => `${count} 件事`,
+    decide: '等你决策',
   },
   asks: {
     waiting: (count: number) => `${count} 件等你决定`,

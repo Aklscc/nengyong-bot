@@ -91,6 +91,7 @@ function setup(
     cliTools: NO_CLI_TOOLS,
     emit: (e) => events.push(e),
     limits: () => ({ ...DEFAULT_LIMITS, ...limits() }),
+    isOkrOn: () => true,
   })
   return { store, harness }
 }
@@ -506,6 +507,7 @@ describe('harness turn', () => {
       cliTools: NO_CLI_TOOLS,
       emit: (e) => events.push(e),
       limits: () => DEFAULT_LIMITS,
+      isOkrOn: () => true,
     })
     await later.send('chief', '先暂停')
     expect(systemOf(pause, 0)).toContain(`[${routine.id}] 日报：0 8 * * *（Asia/Shanghai）`)
@@ -1631,6 +1633,7 @@ describe('background tasks', () => {
       cliTools: NO_CLI_TOOLS,
       emit: (e) => events.push(e),
       limits: () => DEFAULT_LIMITS,
+      isOkrOn: () => true,
     })
     expect(['t1', 't2', 't3'].map((id) => store.task(id)?.status)).toEqual(['interrupted', 'interrupted', 'done'])
     const results = store.history('chief').flatMap((entry) => (entry.kind === 'task-result' ? [entry] : []))

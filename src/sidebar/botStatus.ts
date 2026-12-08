@@ -1,4 +1,5 @@
 import { isUnfinished, type TaskView } from '../../shared/bridge'
+import { type Asleep, asleepLabel, asleepOf } from '../asleep'
 import { elapsedLabel } from '../elapsedLabel'
 import type { Thread } from '../harnessState'
 import { progressOf } from '../progressOf'
@@ -12,10 +13,11 @@ export type BotStatus =
   | { kind: 'working'; task: TaskView; count: number } // count: its unfinished tasks, this one included
   | { kind: 'waiting'; task: TaskView }
   | { kind: 'deciding'; count: number } // asks in its chat wait on the user: a card or a question
+  | ({ kind: 'asleep' } & Asleep) // idle, and its chat has been quiet for days
   | { kind: 'idle' }
 
-/** The open bot's failures are not flagged: the user is looking at its chat. */
-export function botStatusOf(thread: Thread, seenAt: number, isOpen: boolean): BotStatus {
+/** The open bot's failures are not flagged: the user is looking at its chat. Looking does not wake it, though. */
+export function botStatusOf(botId: string, thread: Thread, seenAt: number, isOpen: boolean, now: number): BotStatus {
   const { tasks } = thread.panel
   const last = tasks.reduce<TaskView | undefined>(
     (latest, task) => ((task.endedAt ?? 0) > (latest?.endedAt ?? 0) ? task : latest),
@@ -29,17 +31,20 @@ export function botStatusOf(thread: Thread, seenAt: number, isOpen: boolean): Bo
   if (running) return { kind: 'working', task: running, count: unfinished.length }
   const [waiting] = unfinished
   if (waiting) return { kind: 'waiting', task: waiting }
-  return thread.decisions ? { kind: 'deciding', count: thread.decisions } : { kind: 'idle' }
+  if (thread.decisions) return { kind: 'deciding', count: thread.decisions }
+  const asleep = asleepOf(botId, thread, now)
+  return asleep ? { kind: 'asleep', ...asleep } : { kind: 'idle' }
 }
 
-/** The disc on the avatar: replying and running a task are both work. Nothing while idle. */
-export type DotKind = 'busy' | 'waiting' | 'failed' | 'deciding'
+/** The disc on the avatar: replying and running a task are both work. Nothing while idle; asleep only on the filter chip, its closed eyes say it on the avatar. */
+export type DotKind = 'busy' | 'waiting' | 'failed' | 'deciding' | 'asleep'
 
 export const DOT_LABELS: Record<DotKind, string> = {
   busy: strings().sidebar.status.busy,
   waiting: strings().common.taskStatus.waiting,
   failed: strings().sidebar.status.failed,
   deciding: strings().sidebar.status.deciding,
+  asleep: strings().sidebar.status.asleep,
 }
 
 export function dotKindOf(status: BotStatus): DotKind | null {
@@ -51,6 +56,7 @@ export function dotKindOf(status: BotStatus): DotKind | null {
     case 'failed':
     case 'deciding':
       return status.kind
+    case 'asleep':
     case 'idle':
       return null
     default:
@@ -74,6 +80,8 @@ export function statusLineOf(status: BotStatus, now: number): string | null {
       return strings().sidebar.status.queued(status.task.title, strings().common.taskStatus.waiting)
     case 'deciding':
       return strings().sidebar.status.decidingCount(status.count)
+    case 'asleep':
+      return asleepLabel(status, now)
     case 'idle':
       return null
     default:

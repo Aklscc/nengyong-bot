@@ -1,5 +1,14 @@
 import type { Entry, HarnessEvent } from '../shared/bridge'
-import { type Duty, DutyOffer, type DutyPlan, type KeyResult, type Objective } from '../shared/duty'
+import {
+  type Boundary,
+  type Duty,
+  DutyOffer,
+  type DutyPlan,
+  type KeyResult,
+  latestReport,
+  type Okr,
+} from '../shared/duty'
+import { type Cycle, cycleLabel, daysLeft } from '../shared/okrCycle'
 import { newId } from '../shared/newId'
 import { strings } from '../shared/strings'
 import { TIMEZONE } from '../shared/timezone'
@@ -10,58 +19,104 @@ import type { BotBrain, EntryInput } from './types'
 const REVIEW_CRON = '0 9 * * 1'
 
 const REVIEW_PROMPT = [
-  '对照你的职责做一次每周复盘：',
-  '1. 逐条验收指标：用 search_history 和 read_history 查上周一到今天的聊天和任务结论，判断达成、进行中还是落后，写出现在的数，附上作证据的 ref。拿不到的数，写明要用户给什么。',
-  '2. 列出这一周做过、但不服务任何目标的事（同类做了几次），和用户纠正过你的地方。',
-  '3. 最后写「建议改的」：加、改、提高、去掉哪条指标或哪个目标，每条写为什么；没有就写「不用改」。',
+  '对照你的 OKR 做一次每周复盘。OKR 已经到期或还没有时，不用逐条核对，用一两句提醒用户定下一期就行。',
+  '1. 逐条 KR：用 search_history 和 read_history 查上周一到今天的聊天和任务结论，判断正常、有风险、落后还是已达成，写出现在的数，附上作证据的 ref。拿不到的数，写明要用户给什么。',
+  '2. 列出这一周做过、但不服务任何 O 的事（同类做了几次），和用户纠正过你的地方。',
+  '3. 最后写「建议改的」：加、改、提高、去掉哪条 KR 或哪个 O，每条写为什么；没有就写「不用改」。',
 ].join('\n')
 
 const SETTING_STEPS = [
   '职责还没和用户定下来。用户在聊别的事就照常做，聊完提一句要不要先把职责定下来；用户说先不定就不要再提，等他想定了（比如说「规划一下你的职责」）再按下面的步骤来：',
-  '1. 问用户最想要你做到什么结果，写成目标：要结果，不要动作（「写稿」是做法，「公众号每周稳定更新」才是目标）。一句话里有两个结果就拆成两个目标，最多 3 个。',
-  '2. 每个目标给 1–4 条验收指标的建议，请用户改数字：每条都要有数字和时间窗（每周、每篇、到某天）。',
-  '3. 用户说得笼统的（「写得有意思」），换成看得见的结果（「平均读完率 40%」「用户改动不超过三成」）。',
-  '4. 你拿不到的数（后台数据、别人的反馈），问清谁给、什么时候给，写进这条指标的来源。',
-  '5. 问要不要每周复盘：开了每周一 9:00 对照指标总结一次。',
-  '6. 用 propose_duty 出一张职责卡，用户点了「定下来」才算。一次只问一两个问题，不要一口气全问完。',
+  '1. 问用户为什么要你，写成一句「为什么有你」：说要的结果，不说动作。',
+  '2. 问清你负责哪几件事，最多 6 件，每件写三样：什么时候做（发版前、每周一、用户交代时）、做什么（一句话）、怎么做才算数（做到什么程度、交给谁、什么时候交）。',
+  '3. 问清哪些事不归你管、归谁：归另一个 Bot 就填它的 botId，否则写是谁（用户自己、开发）。',
+  '4. 用 propose_duty 出一张职责卡，用户点了「定下来」才算。一次只问一两个问题，不要一口气全问完。',
 ].join('\n')
 
-/** The 你的职责 section of a bot's prompt. Its chat is also told how to settle a duty not agreed yet; its tasks are not. */
-export function dutyText(bot: BotBrain, isChat: boolean): string {
+const OKR_STEPS = [
+  '用户想给你定 OKR（比如说「定一下 OKR」「起草这一期的目标」）时，按下面的步骤来；聊到你负责的事有明确的结果要追时，可以提一句要不要定，用户说不用就不再提：',
+  '1. 问用户这一期最想要你做到什么结果，写成目标（O）：要结果，不要动作（「写稿」是做法，「公众号每周稳定更新」才是目标）。一句话里有两个结果就拆成两个目标，最多 3 个。',
+  '2. 每个目标给 1–4 条验收指标（KR）的建议，请用户改数字：每条都要有数字和时间窗（每周、每篇、到某天）。用户说得笼统的（「写得有意思」），换成看得见的结果（「平均读完率 40%」「用户改动不超过三成」）。',
+  '3. 你拿不到的数（后台数据、别人的反馈），问清谁给、什么时候给，写进这条 KR 的来源；要用户做的事写进它的 ask。',
+  '4. 周期默认这个季度；用户想按月、或到某一天为止，照他说的填 start 和 end（2 周到半年）。',
+  '5. 问要不要每周复盘：开了每周一 9:00 对照 KR 总结一次。',
+  '6. 用 propose_duty 出卡：职责部分照抄现在的，加上 okr。一次只问一两个问题。',
+].join('\n')
+
+const MISSING_RESPONSIBILITIES =
+  '你负责哪几件事还没写进职责。用户聊完手上的事后，提一句要不要补上；用户同意了，就问清你负责的事（什么时候、做什么、怎么做才算数）和不归你管的事，用 propose_duty 出卡。'
+
+/**
+ * The 你的职责 section of a bot's prompt. Its chat is also told how to settle a duty not agreed yet, and while OKR mode is
+ * on, how to set an OKR it has none for; its tasks are not.
+ */
+export function dutyText(bot: BotBrain, isChat: boolean, isOkrOn: boolean): string {
   const { duty } = bot
   const purpose = duty.purpose && `为什么有你：${duty.purpose}`
-  if (!duty.objectives.length)
-    return [purpose, isChat ? SETTING_STEPS : '职责还没和用户定下来。'].filter(Boolean).join('\n')
-  const review = bot.routines.find((routine) => routine.id === duty.reviewRoutineId)
+  if (!duty.version) return [purpose, isChat ? SETTING_STEPS : '职责还没和用户定下来。'].filter(Boolean).join('\n')
+  const isMissing = !duty.responsibilities.length && isChat
   return [
     `第 ${duty.version} 版，用户确认过。`,
     purpose,
-    ...duty.objectives.flatMap((objective) => [
-      `目标 [${objective.id}] ${objective.name}`,
-      ...objective.keyResults.map((keyResult, index) => `  ${index + 1}. ${keyResultLine(keyResult)}`),
-    ]),
-    duty.outOfScope.length ? `不归你管：${duty.outOfScope.join('；')}` : '',
-    `每周复盘：${review?.isEnabled ? `开着（[${review.id}]，每周一 9:00）` : '没开'}`,
+    ...(isMissing ? [MISSING_RESPONSIBILITIES] : []),
+    ...(duty.responsibilities.length ? ['你负责的事：'] : []),
+    ...duty.responsibilities.map(({ when, what, how }) => `- ${when}：${what}（${how}）`),
+    duty.outOfScope.length ? `不归你管：${duty.outOfScope.map(boundaryText).join('；')}` : '',
+    ...(isOkrOn ? okrLines(bot, isChat) : []),
   ]
     .filter(Boolean)
     .join('\n')
 }
 
-const VERDICT_WORDS = { met: '达成', onTrack: '进行中', behind: '落后' } as const
+const boundaryText = ({ what, owner, botId }: Boundary) =>
+  [what, owner && `归${owner}`, botId && `[${botId}]`].filter(Boolean).join('，')
 
-function keyResultLine({ text, window, source, progress }: KeyResult): string {
-  const now = progress ? `现在 ${progress.text}，${VERDICT_WORDS[progress.verdict]}` : '还没报过进度'
-  return `${text}（${window}；数来自：${source}）—— ${now}`
+function okrLines({ duty, routines }: BotBrain, isChat: boolean): string[] {
+  const { okr } = duty
+  const steps = isChat ? [OKR_STEPS] : []
+  if (!okr) return ['还没有 OKR。', ...steps]
+  if (!daysLeft(okr.cycle, Date.now())) return [`${cycleText(okr.cycle)}的 OKR 已经到期。`, ...steps]
+  const review = routines.find((routine) => routine.id === duty.reviewRoutineId)
+  return [
+    `OKR，${cycleText(okr.cycle)}：`,
+    ...okr.objectives.flatMap((objective, index) => [
+      `O${index + 1} [${objective.id}] ${objective.name}`,
+      ...objective.keyResults.map((keyResult, number) => `  KR${number + 1}. ${keyResultLine(keyResult)}`),
+    ]),
+    `每周复盘：${review?.isEnabled ? `开着（[${review.id}]，每周一 9:00）` : '没开'}`,
+  ]
 }
 
-export const DUTY_RULES = [
-  '- 职责：做事前想清楚它服务哪个目标、推哪条验收指标，交之前按指标自查。归别的 Bot 管的，start_task 派给它；不服务任何目标的，先做，告诉用户这不在职责里；同类的事多了，提议加进职责。',
-  '- 改职责只用 propose_duty：它只在聊天里出一张职责卡，用户点了「定下来」才算，你会收到结果，在那之前不要说改好了。改已有职责时，changes 里逐条写改了什么、为什么，没改的照抄。用户纠正你的职责（「这不归你管」「以后这也归你」）、某条指标一直轻松达成或连着没达成时，提议改。',
-  '- 验收指标有了新的数，用 report_progress 更新，不用问用户。收到「每周复盘」例行任务的结论：逐条用 report_progress 更新进度，用两三句告诉用户结论；结论里有建议改的，用 propose_duty 出卡。',
+const cycleText = (cycle: Cycle) => `${cycleLabel(cycle)}（${cycle.start} 到 ${cycle.end}）`
+
+const VERDICT_WORDS = { met: '达成', onTrack: '正常', atRisk: '有风险', behind: '落后' } as const
+
+function keyResultLine(keyResult: KeyResult): string {
+  const report = latestReport(keyResult)
+  const now = report ? `现在 ${report.text}，${VERDICT_WORDS[report.verdict]}` : '还没报过进度'
+  return `${keyResult.text}（${keyResult.window}；数来自：${keyResult.source}）—— ${now}`
+}
+
+/** How the chat works with its duty, and while OKR mode is on, with its OKR. */
+export const dutyRules = (isOkrOn: boolean) => [
+  '- 职责：做事前想清楚它是你负责的哪件事，照那件事「怎么做」的要求做。归别的 Bot 管的，start_task 派给它；不在职责里的，先做，告诉用户这不在职责里；同类的事多了，提议加进职责。',
+  '- 改职责只用 propose_duty：它只在聊天里出一张职责卡，用户点了「定下来」才算，你会收到结果，在那之前不要说改好了。改已有职责时写完整的一份，changes 里逐条写改了什么、为什么，没改的照抄。用户纠正你的职责（「这不归你管」「以后这也归你」）时，提议改。',
+  ...(isOkrOn
+    ? [
+        '- OKR：做事前想清楚它推哪条 KR，交之前按 KR 自查。某条 KR 一直轻松达成或连着没达成时，用 propose_duty 提议改。',
+        '- KR 有了新的数，用 report_progress 更新，不用问用户。收到「每周复盘」例行任务的结论：逐条用 report_progress 更新进度，用两三句告诉用户结论；结论里有建议改的，用 propose_duty 出卡。',
+      ]
+    : []),
 ]
 
-/** A plan as the bot writes it: its objectives get ids once offered, the ones it already had keeping theirs. */
-type NewPlan = Omit<DutyPlan, 'objectives'> & { objectives: Omit<Objective, 'id'>[] }
+/** An OKR as the bot writes it: its objectives get ids once offered, and its key results no reports yet. */
+interface NewOkr {
+  cycle: Cycle
+  objectives: { name: string; keyResults: Omit<KeyResult, 'reports'>[] }[]
+}
+
+/** A plan as the bot writes it. Without an OKR, the one the duty has stays: OKR mode may be off, or it is not changing. */
+type NewPlan = Omit<DutyPlan, 'okr'> & { okr?: NewOkr }
 
 /** What propose_duty records, and the chat shows as a card: the whole duty `plan` would make `botId`'s. */
 export function offerDuty(
@@ -72,12 +127,18 @@ export function offerDuty(
   isReviewOn: boolean,
 ): DutyOffer {
   const current = brainOf(store, botId).duty
-  const objectives = plan.objectives.map((objective) => ({
-    ...objective,
-    id: current.objectives.find((existing) => existing.name === objective.name)?.id ?? newId('o'),
-  }))
-  return { offer: newId('d'), botId, baseVersion: current.version, plan: { ...plan, objectives }, changes, isReviewOn }
+  const okr = plan.okr && withIds(plan.okr, current.okr)
+  return { offer: newId('d'), botId, baseVersion: current.version, plan: { ...plan, okr }, changes, isReviewOn }
 }
+
+const withIds = ({ cycle, objectives }: NewOkr, current: Okr | undefined): Okr => ({
+  cycle,
+  objectives: objectives.map((objective) => ({
+    id: current?.objectives.find((existing) => existing.name === objective.name)?.id ?? newId('o'),
+    name: objective.name,
+    keyResults: objective.keyResults.map((keyResult) => ({ ...keyResult, reports: [] })),
+  })),
+})
 
 /**
  * The user's answer to a duty card in `chatBotId`'s chat. Agreed, the card's plan becomes the next version of the duty,
@@ -90,7 +151,7 @@ export function answerDutyOffer(
   chatBotId: string,
   offerId: string,
   isAccepted: boolean,
-  isReviewOn: boolean,
+  isReviewOn: boolean | undefined, // undefined while OKR mode is off: the review stays as it is
 ): EntryInput {
   const words = strings().harness.duty
   const offers = store.toolEntries(chatBotId, 'propose_duty').flatMap((entry) => {
@@ -107,13 +168,13 @@ export function answerDutyOffer(
   const current = brainOf(store, offer.botId).duty
   if (current.version !== offer.baseVersion) throw new Error(words.outdated)
   const duty: Duty = {
-    ...withProgress(offer.plan, current),
+    ...withProgress({ ...offer.plan, okr: offer.plan.okr ?? current.okr }, current),
     version: current.version + 1,
     reviewRoutineId: current.reviewRoutineId,
   }
   store.updateBot(offer.botId, { duty })
   emit({ kind: 'duty', botId: offer.botId, duty })
-  setReview(store, emit, offer.botId, isReviewOn)
+  if (isReviewOn !== undefined) setReview(store, emit, offer.botId, isReviewOn)
   return answer
 }
 
@@ -121,17 +182,17 @@ const isAnswered = (entries: Entry[], offerId: string) =>
   entries.some((entry) => entry.kind === 'duty-answer' && entry.offer === offerId)
 
 function withProgress(plan: DutyPlan, current: Duty): DutyPlan {
-  const known = current.objectives.flatMap((objective) => objective.keyResults)
-  return {
-    ...plan,
-    objectives: plan.objectives.map((objective) => ({
-      ...objective,
-      keyResults: objective.keyResults.map((keyResult) => {
-        const progress = known.find((existing) => existing.text === keyResult.text)?.progress
-        return progress ? { ...keyResult, progress } : keyResult
-      }),
+  const { okr } = plan
+  if (!okr || !current.okr || okr.cycle.start !== current.okr.cycle.start) return plan
+  const known = current.okr.objectives.flatMap((objective) => objective.keyResults)
+  const objectives = okr.objectives.map((objective) => ({
+    ...objective,
+    keyResults: objective.keyResults.map((keyResult) => ({
+      ...keyResult,
+      reports: known.find((existing) => existing.text === keyResult.text)?.reports ?? keyResult.reports,
     })),
-  }
+  }))
+  return { ...plan, okr: { ...okr, objectives } }
 }
 
 /** Turns a bot's weekly review on or off: a routine, made the first time it is turned on and paused after. */
@@ -157,7 +218,7 @@ export function setReview(store: Store, emit: (event: HarnessEvent) => void, bot
   emit({ kind: 'duty', botId, duty })
 }
 
-/** A new bot's first message: it asks what result the user wants, to settle its duty before anything else. */
+/** A new bot's first message: it asks what it is to take care of, to settle its duty before anything else. */
 export function welcome(store: Store, botId: string): Entry {
   const { name, duty } = brainOf(store, botId)
   return store.append(botId, { kind: 'bot', text: strings().harness.duty.greeting(name, duty.purpose) })

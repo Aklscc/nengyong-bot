@@ -34,6 +34,7 @@ export const chat = {
     attachment: '（附件）',
     replyPlaceholder: '回复…',
     messagePlaceholder: (name: string) => `跟 ${name} 说点什么`,
+    wakePlaceholder: '发一句话叫醒它…',
     deleteOne: '删除这条消息？',
     deleteMany: (count: number) => `删除 ${count} 条消息？`,
     deleteOneBody: (name: string) => `删除后不能恢复，${name} 之后也不会再读到它。`,

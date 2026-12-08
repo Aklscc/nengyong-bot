@@ -214,7 +214,6 @@ it('removes a connector after asking', async () => {
   await renderPage(bridge)
   await userEvent.click(screen.getByRole('button', { name: '管理 Playwright' }))
   const dialog = await screen.findByRole('dialog', { name: 'Playwright' })
-  expect(within(dialog).getByText('小助手')).toBeInTheDocument()
   await userEvent.click(within(dialog).getByRole('button', { name: '移除' }))
   await userEvent.click(
     within(await screen.findByRole('dialog', { name: '移除「Playwright」？' })).getByRole('button', { name: '移除' }),

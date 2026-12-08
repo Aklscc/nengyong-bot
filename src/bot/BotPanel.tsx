@@ -25,13 +25,13 @@ interface Props {
   tab: PanelTab
   task: TaskRef | null // shown live in place of the panel, while it is one of this bot's
   ability: Ability // what the Bot 核心 tab shows
+  isOkrOn: boolean
   onTab: (tab: PanelTab) => void
   onAbility: (ability: Ability) => void
   onFill: (text: string) => void // puts a message in the box for the user to finish and send
   miniAppRuns: Run[] // of its mini apps that have been opened: how each is doing
   thumbUrl: (app: MiniApp) => string
   onToggleRoutine: (routineId: string, isEnabled: boolean) => void
-  onReview?: (isOn: boolean) => void // the weekly review of its duty; absent on a device
   onOpenLibraryItem: (path: string) => void
   onRename?: (name: string) => void // absent: shown, not changed
   onPickLook?: (look: Look) => void
@@ -57,13 +57,13 @@ export function BotPanel({
   tab,
   task,
   ability,
+  isOkrOn,
   onTab,
   onAbility,
   onFill,
   miniAppRuns,
   thumbUrl,
   onToggleRoutine,
-  onReview,
   onOpenLibraryItem,
   onRename,
   onPickLook,
@@ -81,9 +81,9 @@ export function BotPanel({
             bots={bots}
             panel={panel}
             ability={ability}
+            isOkrOn={isOkrOn}
             onAbility={onAbility}
             onFill={onFill}
-            onReview={onReview}
           />
         )
       case 'miniApps':

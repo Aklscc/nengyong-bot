@@ -172,6 +172,8 @@ export function createRemoteBridge(): { bridge: NengyongBotBridge; connection: C
     loginMcpServer: desktopOnly,
     cancelMcpLogin: desktopOnly,
     getLimits: () => call('getLimits', []),
+    getOkrMode: () => call('getOkrMode', []),
+    setOkrMode: desktopOnly,
     setLimits: desktopOnly,
     usage: desktopOnly,
     setModelPrice: desktopOnly,

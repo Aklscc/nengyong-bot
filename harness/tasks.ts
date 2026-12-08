@@ -39,6 +39,7 @@ interface TaskRunnerOptions {
   emit: (event: HarnessEvent) => void
   deliver: (botId: string, input: EntryInput) => void
   limits: () => Limits
+  isOkrOn: () => boolean
 }
 
 type NewTask = Pick<Task, 'botId' | 'requestedBy' | 'source' | 'title' | 'flowId' | 'miniAppId' | 'model'> & {
@@ -187,6 +188,7 @@ export function createTaskRunner(options: TaskRunnerOptions) {
         cliToolRules,
         bot.flows.find((flow) => flow.id === task.flowId),
         bot.miniApps.find((app) => app.id === task.miniAppId),
+        options.isOkrOn(),
       ),
       messages: [{ role: 'user', content: `任务说明（${from}）：\n${brief}` }],
       tools: {

@@ -28,6 +28,7 @@ export const island: Strings['island'] = {
     skillLearnedBy: (bot) => `${bot} learned a new skill`,
     flowUpdated: 'Flow updated',
     view: 'View',
+    woke: 'Awake',
   },
   detail: {
     levelGuide: (level) => `Lv.${level} level guide`,
@@ -70,6 +71,10 @@ export const island: Strings['island'] = {
     justNow: 'Just now',
     open: 'Open',
     later: 'Later',
+  },
+  agenda: {
+    count: (count) => plural(count, 'thing'),
+    decide: 'Your call',
   },
   asks: {
     waiting: (count) => `${count} waiting on you`,

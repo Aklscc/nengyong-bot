@@ -28,14 +28,18 @@ const savedFlow = (seq: number, output: object): Entry => ({
   input: { name: '发版说明' },
   output,
 })
-const arrive = (botId: string, entry: Entry, before: Entry[] = [], isDebug = false): NoticeEvent => ({
+type EntryEvent = Extract<NoticeEvent, { kind: 'entry' }>
+const arrive = (botId: string, entry: Entry, before: Entry[] = [], isDebug = false): EntryEvent => ({
   kind: 'entry',
   botId,
   activeId: 'chief',
   entry,
   before,
   isDebug,
+  asleep: null,
 })
+const SLEEP = { since: AT - 4 * 86_400_000, hasTalked: true }
+const wakeUp = (botId: string, entry: Entry): EntryEvent => ({ ...arrive(botId, entry), asleep: SLEEP })
 const run = (...events: NoticeEvent[]): Notices => events.reduce(islandNotices, NO_NOTICES)
 const kinds = (state: Notices) => state.queue.map((notice) => notice.kind)
 
@@ -58,6 +62,20 @@ describe('islandNotices', () => {
   it('drops the replies of a bot once its chat is opened', () => {
     const state = run(arrive('secretary', reply(1)), arrive('github', reply(1)), { kind: 'seen', botId: 'secretary' })
     expect(state.queue.map((notice) => notice.kind === 'reply' && notice.botId)).toEqual(['github'])
+  })
+
+  it('says the open bot woke when something new reaches its chat while it sleeps', () => {
+    expect(run(wakeUp('chief', user(5))).queue).toEqual([
+      { kind: 'woke', id: 1, botId: 'chief', asleep: SLEEP, at: AT },
+    ])
+  })
+
+  it('says it once when a turn lands several entries before the bot is known to be awake', () => {
+    expect(kinds(run(wakeUp('chief', user(5)), wakeUp('chief', reply(6))))).toEqual(['woke'])
+  })
+
+  it('stays quiet about a bot that wakes while its chat is not open', () => {
+    expect(kinds(run(wakeUp('github', user(5))))).toEqual([])
   })
 
   it('announces a task of the open bot ending, done or failed', () => {

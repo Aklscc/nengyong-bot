@@ -10,12 +10,17 @@ export const ASK_KINDS: Record<Ask['kind'], { icon: IconName; label: string }> =
   question: { icon: 'help', label: strings().chat.asks.question },
 }
 
-/** What an ask is about, in one line: the duty card's bot and version, the skills it installs, the question. */
-export function askTitle(ask: Ask, bots: Bot[]): string {
+/**
+ * What an ask is about, in one line: the duty card's bot and version, the skills it installs, the question. In the chat
+ * of the bot a duty card is for, the card goes without its name.
+ */
+export function askTitle(ask: Ask, bots: Bot[], chatBotId: string): string {
   switch (ask.kind) {
     case 'duty': {
+      const version = ask.offer.baseVersion + 1
+      if (ask.offer.botId === chatBotId) return strings().bot.duty.offer.ownTitle(version)
       const name = bots.find((bot) => bot.id === ask.offer.botId)?.name ?? ask.offer.botId
-      return strings().bot.duty.offer.title(name, ask.offer.baseVersion + 1)
+      return strings().bot.duty.offer.title(name, version)
     }
     case 'skill':
       return strings().chat.asks.skillTitle(strings().skills.names(ask.offer.skills.map((skill) => skill.name)))

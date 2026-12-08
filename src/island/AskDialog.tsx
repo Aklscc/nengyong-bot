@@ -33,7 +33,7 @@ export function AskDialog({ decision, bot, bots, accent, onAnswerDuty, onClose }
         <BotAvatar bot={bot} size={32} />
         <span className="min-w-0 flex-1">
           <h2 id="ask-title" className="truncate text-lg font-semibold">
-            {askTitle(ask, bots)}
+            {askTitle(ask, bots, bot.id)}
           </h2>
           <small className="block text-xs text-muted">
             {strings().chat.asks.proposedBy(bot.name, timeLabel(decision.at))}

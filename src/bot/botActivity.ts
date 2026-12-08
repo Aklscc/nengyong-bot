@@ -6,7 +6,7 @@ export type BotActivity = 'thinking' | 'happy'
 
 export const BotActivityContext = createContext<Record<string, BotActivity>>({})
 
-export const useBotActivity = (botId: string) => useContext(BotActivityContext)[botId] ?? 'idle'
+export const useBotActivity = (botId: string): BotActivity | 'idle' => useContext(BotActivityContext)[botId] ?? 'idle'
 
 const HAPPY_MS = 1100 // spin + bounce reaction length
 

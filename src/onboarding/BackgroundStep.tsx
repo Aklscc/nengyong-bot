@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 import type { Bot } from '../../shared/bot'
 import type { TaskView } from '../../shared/bridge'
 import { BotAvatar } from '../bot/BotAvatar'
-import { IdleRow, TaskEndedRow, TasksRow } from '../island/IslandRows'
+import { AgendaTail } from '../island/AgendaTail'
+import { AvatarRow, IdleRow, TaskEndedRow } from '../island/IslandRows'
 import { Island } from '../island/Island'
 import { LevelUpCard } from '../island/LevelUpCard'
 import { pointsToNext, type Trust } from '../../shared/trust'
@@ -119,14 +120,17 @@ function islandAt(beat: number, boss: Bot): { view: string; content: ReactNode }
       return {
         view: 'tasks',
         content: (
-          <TasksRow
-            bot={boss}
-            trust={trustAt(1, 2)}
-            tasks={[{ ...TASK, createdAt: Date.now() }]}
-            processOf={noop}
-            onClick={noop}
-            onOpen={noop}
-          />
+          <span className="flex items-center">
+            <AvatarRow bot={boss} trust={trustAt(1, 2)} onClick={noop} />
+            <AgendaTail
+              asks={[]}
+              tasks={[{ ...TASK, createdAt: Date.now() }]}
+              bots={[boss]}
+              chatBotId={boss.id}
+              processOf={noop}
+              onOpen={noop}
+            />
+          </span>
         ),
       }
     case 4:

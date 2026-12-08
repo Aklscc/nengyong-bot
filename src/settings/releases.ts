@@ -17,6 +17,10 @@ import backup from './releases/1.0.0-beta.5/backup.webp'
 import codingAgent from './releases/1.0.0-beta.6/coding-agent.webp'
 import connectors from './releases/1.0.0-beta.6/connectors.webp'
 import library from './releases/1.0.0-beta.6/library.webp'
+import abilities from './releases/1.0.0-beta.7/abilities.webp'
+import asleep from './releases/1.0.0-beta.7/asleep.webp'
+import guide from './releases/1.0.0-beta.7/guide.webp'
+import okr from './releases/1.0.0-beta.7/okr.webp'
 
 export type ReleaseMedia =
   | { kind: 'image'; src: string; alt: string }
@@ -40,6 +44,17 @@ const words = strings().releases
 
 /** Newest first; the first one is the version running now. */
 export const RELEASES: Release[] = [
+  {
+    version: '1.0.0-beta.7',
+    date: '2026-12-08',
+    ...words.versions['1.0.0-beta.7'],
+    highlights: [
+      image(words.highlights.okr, okr),
+      image(words.highlights.guide, guide),
+      image(words.highlights.abilities, abilities),
+      image(words.highlights.asleep, asleep),
+    ],
+  },
   {
     version: '1.0.0-beta.6',
     date: '2026-12-05',

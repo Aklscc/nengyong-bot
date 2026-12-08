@@ -53,6 +53,7 @@ interface HarnessOptions {
   skills: Skills
   emit: (e: HarnessEvent) => void
   limits: () => Limits // read at the start of every turn and task: a change applies from the next one
+  isOkrOn: () => boolean // OKR mode, read like limits
 }
 
 /** Inputs waiting for a bot's running turn to end (user messages, task results); the next turn reads them all at once. */
@@ -129,12 +130,20 @@ export function createHarness(options: HarnessOptions) {
     const main = modelName(getModel())
     const model = bot.model?.model ?? main
     const mcpConfigured = options.mcp.configured()
-    const sections = systemSections(state, store.sidebar(), bot, mcpConfigured, options.codingAgents.installed(), {
-      main,
-      chat: bot.model,
-      tasks: bot.taskModel,
-      accounts: options.models.accounts(),
-    })
+    const sections = systemSections(
+      state,
+      store.sidebar(),
+      bot,
+      mcpConfigured,
+      options.codingAgents.installed(),
+      {
+        main,
+        chat: bot.model,
+        tasks: bot.taskModel,
+        accounts: options.models.accounts(),
+      },
+      options.isOkrOn(),
+    )
     const messages: ModelMessage[] = [
       ...toMessages(botId, entries, state, workspace),
       { role: 'user', content: turnNote(tasksOfBot, current.endedTasksShown) },
@@ -143,7 +152,7 @@ export function createHarness(options: HarnessOptions) {
       ...chatTools({ botId, store, emit, tasks, limits: current, models: options.models }),
       ...modelTools({ botId, store, emit, choices: options.models, onBotModels: showModels }),
       ...skillChatTools({ botId, store, skills: options.skills }),
-      ...dutyTools({ botId, store, emit }),
+      ...dutyTools({ botId, store, emit, isOkrOn: options.isOkrOn() }),
       ...mcpChatTools({ botId, store, configured: mcpConfigured }),
       ...historyTools(store, current),
     }
@@ -353,7 +362,10 @@ export function createHarness(options: HarnessOptions) {
     },
     /** The user answered a duty card in this bot's chat: recorded at once, like an install card's answer, then the bot reads it. */
     answerDutyOffer(botId: string, offer: string, isAccepted: boolean, isReviewOn: boolean) {
-      const entry = store.append(botId, answerDutyOffer(store, emit, botId, offer, isAccepted, isReviewOn))
+      const entry = store.append(
+        botId,
+        answerDutyOffer(store, emit, botId, offer, isAccepted, options.isOkrOn() ? isReviewOn : undefined),
+      )
       emit({ kind: 'entry', botId, entry })
       void wake(botId)
     },

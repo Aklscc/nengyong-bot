@@ -72,6 +72,15 @@ it('finds the last reply of a bot, past later user and tool entries', () => {
   expect(store.lastReply('chief')).toBe('新')
 })
 
+it('finds when a chat last had an entry of any kind, past the deleted ones', () => {
+  const store = createStore(file)
+  expect(store.lastEntryAt('chief')).toBeUndefined()
+  const tool = store.append('chief', { kind: 'tool', name: 'set_status' })
+  store.append('chief', { kind: 'user', text: '还在吗' })
+  store.deleteMessages('chief', [2])
+  expect(store.lastEntryAt('chief')).toBe(tool.at)
+})
+
 it('refuses to change the brain of a bot it does not know', () => {
   expect(() => createStore(file).updateBot('ghost', { name: 'x' })).toThrow('未知的 Bot')
 })

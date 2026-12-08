@@ -73,8 +73,13 @@ export async function runCodingAgent(
 /** The environment of the user's terminal: the keys, proxies and addresses their CLIs are set up with. */
 export async function codingAgentEnv(): Promise<NodeJS.ProcessEnv> {
   const merged = { ...process.env, ...(await loginShellEnv()) }
-  return Object.fromEntries(Object.entries(merged).filter(([name]) => !NOT_PASSED_ON.has(name)))
+  return Object.fromEntries(
+    Object.entries(merged).flatMap(([name, value]) => (NOT_PASSED_ON.has(name) ? [] : [[searchPathName(name), value]])),
+  )
 }
+
+// Windows calls it Path: process.env finds it under PATH whatever the case, but a copy of process.env does not
+const searchPathName = (name: string) => (IS_WINDOWS && name.toUpperCase() === 'PATH' ? 'PATH' : name)
 
 /** Whether Windows runs this file only through cmd.exe: npm installs a CLI there as a .cmd. */
 export const isShim = (file: string) => IS_WINDOWS && /\.(cmd|bat)$/i.test(file)

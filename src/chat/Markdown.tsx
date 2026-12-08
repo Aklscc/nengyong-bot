@@ -68,7 +68,7 @@ function Image({ src, alt }: ComponentProps<'img'>) {
 
 /** Reads the mentions itself, so a renamed bot updates its mentions without parsing the replies again. */
 function Link({ href, children }: ComponentProps<'a'>) {
-  const { bots, open, flows, skills, miniApps, openFile } = useMentions()
+  const { bots, open, flows, skills, miniApps, openFile, chatBotId } = useMentions()
   const { openFlow, openSkill, openMiniApp } = useNavigation()
   const file = href ? localPath(href) : null
   if (file)
@@ -83,7 +83,7 @@ function Link({ href, children }: ComponentProps<'a'>) {
   }
   if (href?.startsWith('flow:')) {
     const flow = flows.find((candidate) => candidate.id === href.slice(5)) ?? flows.find((f) => f.name === children)
-    return flow ? <FlowMention flow={flow} onOpen={() => openFlow(flow.id)} /> : <>{children}</>
+    return flow ? <FlowMention flow={flow} onOpen={() => openFlow(chatBotId, flow.id)} /> : <>{children}</>
   }
   if (href?.startsWith('skill:')) {
     // [name](skill:name) for a skill of the chat's bot; the main bot writes another bot's as skill:<bot id>/<name>

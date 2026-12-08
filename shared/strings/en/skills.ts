@@ -10,6 +10,8 @@ export const skills: Strings['skills'] = {
   },
   list: {
     title: 'Skills',
+    dialogTitle: (bot) => `${bot}’s skills`,
+    teamDialogTitle: 'Every bot’s skills',
     intro:
       'Ways of working someone else wrote: instructions, plus scripts and references. Installed on this bot only; its tasks follow one when the work matches.',
     teamIntro: (name) =>
@@ -40,7 +42,8 @@ export const skills: Strings['skills'] = {
     owner: (name) => `${name}’s skill; you can use it too`,
     when: 'When to use it',
     how: 'How it works',
-    allFiles: (count) => `See all ${plural(count, 'file')}`,
+    about: 'About',
+    views: 'About or files',
     scripts: 'Scripts',
     scriptsNote: 'When the skill is used, its tasks run these on this computer.',
     usage: 'Used',
@@ -48,7 +51,6 @@ export const skills: Strings['skills'] = {
     notUsed: 'Not used yet.',
     use: 'Have it use this',
     useStarter: (name) => `Use the ${name} skill to: `,
-    files: 'See all files',
     remove: 'Remove',
     removeTitle: (name) => `Remove “${name}”?`,
     removeBody: (bot) => `${bot} stops using it and its folder is deleted. What it made stays in the library.`,
@@ -58,9 +60,9 @@ export const skills: Strings['skills'] = {
   },
   files: {
     title: (name) => `Files of ${name}`,
-    owner: (bot) => `${bot}’s skill`,
     pending: (bot) => `Not installed · for ${bot}`,
     list: 'Files',
+    back: 'Back to files',
     reveal: 'Show in Finder',
     close: 'Close',
     view: 'View',

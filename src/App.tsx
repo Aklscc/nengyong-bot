@@ -5,14 +5,23 @@ import { BotId, MAIN_BOT_ID, secretary } from '../shared/bot'
 import { isUnfinished, type NengyongBotBridge } from '../shared/bridge'
 import { latestVersion, type MiniApp } from '../shared/miniApp'
 import type { SidebarState } from '../shared/sidebar'
+import { AbilityDialog, type OpenedAbility, openedSkill } from './bot/AbilityDialog'
+import type { DutyPage } from './bot/DutyDialog'
 import { BotPanel } from './bot/BotPanel'
+import { asleepOf } from './asleep'
 import { BotActivityContext, useBotActivities } from './bot/botActivity'
+import { GraduatedContext } from './bot/GraduatedContext'
 import { PanelFrame } from './bot/PanelFrame'
 import { PanelWidth } from './bot/PanelResizer'
 import { usePanelNav } from './bot/usePanelNav'
 import { ChatView } from './chat/ChatView'
 import { createDrafts, fillWith } from './chat/drafts'
 import { PairingDialog } from './devices/PairingDialog'
+import { coachOf } from './guide/coach'
+import { GuideOverlay } from './guide/GuideOverlay'
+import { GuidePage } from './guide/GuidePage'
+import { GuideCount, GuideTabs } from './guide/GuideTabs'
+import { useGuide } from './guide/useGuide'
 import { BotIsland } from './island/BotIsland'
 import { useIslandNotices } from './island/useIslandNotices'
 import { LibraryDialog } from './library/LibraryDialog'
@@ -73,6 +82,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
   const [panelOpen, setPanelOpen] = usePersistentState('panelOpen', Closed)
   const panelNav = usePanelNav(() => setPanelOpen(true))
   const [skillFiles, setSkillFiles] = useState<SkillFilesTarget | null>(null)
+  const [ability, setAbility] = useState<OpenedAbility | null>(null)
   const [libraryFile, setLibraryFile] = useState<{ botId: string; path: string } | null>(null)
   const [drafts] = useState(createDrafts)
   const [sidebar, setSidebar] = useState(() => {
@@ -97,8 +107,6 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
     setSidebar((state) => markSeen(setUnread(state, id, false), [bot.id, id], now))
     notices.seen(id)
   }
-  const revealOf = ({ ref }: SkillFilesTarget) =>
-    ref.kind === 'installed' ? () => bridge.revealSkill(ref.botId, ref.name) : undefined
   const fill = (id: string, text: string) => drafts.edit(id, fillWith(text))
   // a reply links a file by its absolute path; the dialog knows it by its path in the library, as the panel lists it
   const openLibraryFile = (botId: string, path: string) =>
@@ -120,15 +128,51 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
     },
     onEntry: (id, entry, before) => {
       if (entry.kind === 'bot' && (id !== bot.id || !document.hasFocus())) setSidebar((state) => addUnread(state, id))
-      notices.onEntry(id, bot.id, entry, before, preferences.isDebug)
+      notices.onEntry(id, bot.id, entry, before, preferences.isDebug, asleepOf(id, harness.thread(id), entry.at))
     },
     onTrace: (id, trace, before) => {
       if (preferences.isDebug) notices.onTrace(id, bot.id, trace, before)
     },
     onBusy: activity.onBusy,
     onOpenBot: openBot,
+    onRoutines: (_id, routineIds, before) => {
+      if (routineIds.some((routineId) => !before.includes(routineId))) guide.complete('routine')
+    },
   })
   const settings = useSettings(bridge, !needsOnboarding, harness.reportFailure)
+  const guide = useGuide({
+    bots,
+    isPaused: onboarding !== null,
+    openBot,
+    fill,
+    openGeneralSettings: () => settings.open('general'),
+    onAllDone: settings.close,
+  })
+  const isGuidePage = guide.page === 'guide' && bot.id === MAIN_BOT_ID
+  const mainBot = bots.find((candidate) => candidate.id === MAIN_BOT_ID) ?? bot
+  const taskBot = bots.find((candidate) => candidate.id === guide.taskBotId) ?? mainBot
+  const coach = guide.active
+    ? coachOf({
+        task: guide.active,
+        botId: bot.id,
+        isGuidePage,
+        isPanelOpen: panelOpen,
+        panelTab: panelNav.tab,
+        seenTabs: guide.guide.seenTabs,
+        mainBot,
+        taskBot,
+      })
+    : []
+  const guideTabs = guide.isOn && bot.id === MAIN_BOT_ID && (
+    <GuideTabs mainName={bot.name} done={guide.guide.done.length} page={guide.page} onPage={guide.changePage} />
+  )
+  const sidebarSpan = collapsed ? COLLAPSED_RAIL_WIDTH : RAIL_WIDTH + sidebarWidth
+  const changeSidebar = (update: (state: SidebarState) => SidebarState) => {
+    const next = update(sidebar)
+    if (next.bots.length > sidebar.bots.length) guide.complete('hire')
+    if (next.sections.length > sidebar.sections.length) guide.complete('section')
+    setSidebar(update)
+  }
   useWindowFocus(() => setSidebar((state) => setUnread(state, bot.id, false)))
   const update = useUpdate(bridge)
   const updatePopup = popupOf(update.state)
@@ -144,8 +188,10 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
   const viewing = front?.botId === bot.id ? thread.panel.miniApps.find((app) => app.id === front.miniAppId) : undefined
   const navigation = {
     openBot,
-    openFlow: panelNav.openFlow,
-    openSkill: panelNav.openSkill,
+    openDuty: (dutyBotId: string, page: DutyPage) => setAbility({ kind: 'duty', botId: dutyBotId, page }),
+    openFlow: (flowBotId: string, flowId: string) => setAbility({ kind: 'flow', botId: flowBotId, flowId }),
+    openFlows: panelNav.openFlows,
+    openSkill: (skillBotId: string, name: string) => setAbility(openedSkill(bot.id, { botId: skillBotId, name })),
     openSkillFiles: setSkillFiles,
     openMiniApp,
     openTask(ref: TaskRef | null) {
@@ -167,7 +213,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                   sidebar={sidebar}
                   isMac={bridge.isMac}
                   thread={harness.thread}
-                  onSidebarChange={setSidebar}
+                  onSidebarChange={changeSidebar}
                   collapsed={collapsed}
                   width={sidebarWidth}
                   onSelect={openBot}
@@ -178,90 +224,129 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                     setCollapsed(next.collapsed)
                     if (!next.collapsed) setSidebarWidth(next.width)
                   }}
+                  mainBadge={guide.isOn && <GuideCount done={guide.guide.done.length} />}
+                  newBotName={guide.active === 'hire' ? strings().guide.newBotName : undefined}
                 />
-                <ChatView
-                  bot={bot}
-                  sidebar={sidebar}
-                  thread={thread}
-                  streamedReplies={harness.streamedReplies}
-                  bubbleColor={preferences.accent === 'bot' ? bot.color : undefined}
-                  sendKey={preferences.sendKey}
-                  attachmentUrl={bridge.attachmentUrl}
-                  onOpenFile={(path) => openLibraryFile(bot.id, path)}
-                  onSend={(text, files, quoteSeq) => harness.send(bot.id, text, files, quoteSeq, viewing?.id ?? null)}
-                  onStopReply={() => harness.stopReply(bot.id)}
-                  onDelete={(seqs) => harness.deleteMessages(bot.id, seqs)}
-                  thumbUrl={thumbUrl}
-                  viewing={viewing}
-                  drafts={drafts}
-                  island={(decisions) => (
-                    <BotIsland
-                      bot={bot}
-                      bots={bots}
-                      entries={thread.entries}
-                      tasks={thread.panel.tasks}
-                      processes={thread.processes}
-                      flows={thread.panel.flows}
-                      isBusy={Boolean(thread.progress)}
-                      isDebug={preferences.isDebug}
-                      context={thread.context}
-                      traces={thread.traces}
-                      notice={notices.current}
-                      onDismissNotice={notices.dismiss}
-                      onDebugChange={(isDebug) => setPreferences((current) => ({ ...current, isDebug }))}
-                      decisions={decisions}
-                      accent={preferences.accent === 'bot' ? bot.color : undefined}
-                      onAnswerDuty={(offer, isAccepted, isReviewOn) =>
-                        bridge.answerDutyOffer(bot.id, offer, isAccepted, isReviewOn)
-                      }
-                    />
-                  )}
-                  isPanelOpen={panelOpen}
-                  onTogglePanel={() => setPanelOpen((isOpen) => !isOpen)}
-                  onIgnoreAsk={(seq, isIgnored) => harness.ignoreAsk(bot.id, seq, isIgnored)}
-                  onUploadSkill={(kind) => {
-                    panelNav.openSkills()
-                    void skillUpload?.pick(kind)
-                  }}
-                />
+                {isGuidePage ? (
+                  <GuidePage
+                    guide={guide.guide}
+                    mainName={bot.name}
+                    opened={guide.opened}
+                    tabs={guideTabs}
+                    onToggle={guide.toggle}
+                    onStart={guide.start}
+                    onGraduate={guide.graduate}
+                  />
+                ) : (
+                  <ChatView
+                    header={guideTabs}
+                    bot={bot}
+                    sidebar={sidebar}
+                    thread={thread}
+                    streamedReplies={harness.streamedReplies}
+                    bubbleColor={preferences.accent === 'bot' ? bot.color : undefined}
+                    sendKey={preferences.sendKey}
+                    attachmentUrl={bridge.attachmentUrl}
+                    onOpenFile={(path) => openLibraryFile(bot.id, path)}
+                    onSend={(text, files, quoteSeq) => {
+                      const isSent = harness.send(bot.id, text, files, quoteSeq, viewing?.id ?? null)
+                      if (isSent && bot.id === MAIN_BOT_ID) guide.complete('hello')
+                      return isSent
+                    }}
+                    onStopReply={() => harness.stopReply(bot.id)}
+                    onDelete={(seqs) => harness.deleteMessages(bot.id, seqs)}
+                    thumbUrl={thumbUrl}
+                    viewing={viewing}
+                    drafts={drafts}
+                    island={(decisions) => (
+                      <BotIsland
+                        bot={bot}
+                        bots={bots}
+                        entries={thread.entries}
+                        tasks={thread.panel.tasks}
+                        processes={thread.processes}
+                        flows={thread.panel.flows}
+                        isBusy={Boolean(thread.progress)}
+                        isDebug={preferences.isDebug}
+                        context={thread.context}
+                        traces={thread.traces}
+                        notice={notices.current}
+                        onDismissNotice={notices.dismiss}
+                        onDebugChange={(isDebug) => setPreferences((current) => ({ ...current, isDebug }))}
+                        decisions={decisions}
+                        accent={preferences.accent === 'bot' ? bot.color : undefined}
+                        onAnswerDuty={(offer, isAccepted, isReviewOn) =>
+                          bridge.answerDutyOffer(bot.id, offer, isAccepted, isReviewOn)
+                        }
+                        onOpen={() => guide.complete('island')}
+                      />
+                    )}
+                    isPanelOpen={panelOpen}
+                    onTogglePanel={() => {
+                      if (!panelOpen) guide.seeTab(panelNav.tab)
+                      setPanelOpen((isOpen) => !isOpen)
+                    }}
+                    onIgnoreAsk={(seq, isIgnored) => harness.ignoreAsk(bot.id, seq, isIgnored)}
+                    onUploadSkill={(kind) => {
+                      panelNav.openSkills()
+                      void skillUpload?.pick(kind)
+                    }}
+                  />
+                )}
                 <PanelFrame
-                  isOpen={panelOpen}
+                  isOpen={panelOpen && !isGuidePage}
                   width={panelWidth}
-                  sidebarWidth={collapsed ? COLLAPSED_RAIL_WIDTH : RAIL_WIDTH + sidebarWidth}
+                  sidebarWidth={sidebarSpan}
                   onCommit={setPanelWidth}
                   onClose={() => setPanelOpen(false)}
                 >
-                  <BotPanel
-                    key={bot.id}
-                    bot={bot}
-                    entries={thread.entries}
-                    panel={thread.panel}
-                    tab={panelNav.tab}
-                    task={panelNav.task}
-                    ability={panelNav.ability}
-                    onTab={panelNav.changeTab}
-                    onAbility={panelNav.setAbility}
-                    onFill={(text) => fill(bot.id, text)}
-                    miniAppRuns={miniAppRunsState.runs.filter((run) => run.botId === bot.id)}
-                    thumbUrl={thumbUrl}
-                    onToggleRoutine={(routineId, isEnabled) => harness.setRoutineEnabled(bot.id, routineId, isEnabled)}
-                    onReview={(isOn) => harness.setDutyReview(bot.id, isOn)}
-                    onOpenLibraryItem={(path) => openLibraryFile(bot.id, path)}
-                    onRename={(name) => setSidebar((state) => renameBot(state, bot.id, name))}
-                    onPickLook={(look) => setSidebar((state) => setBotLook(state, bot.id, look))}
-                    onPickAvatar={(avatar) => setSidebar((state) => setBotAvatar(state, bot.id, avatar))}
-                    onPickOutfit={(outfit) => setSidebar((state) => setBotOutfit(state, bot.id, outfit))}
-                    bots={bots}
-                  />
+                  <GraduatedContext value={guide.guide.isGraduated}>
+                    <BotPanel
+                      key={bot.id}
+                      bot={bot}
+                      entries={thread.entries}
+                      panel={thread.panel}
+                      tab={panelNav.tab}
+                      task={panelNav.task}
+                      ability={panelNav.ability}
+                      isOkrOn={harness.isOkrOn}
+                      onTab={(tab) => {
+                        guide.seeTab(tab)
+                        panelNav.changeTab(tab)
+                      }}
+                      onAbility={panelNav.setAbility}
+                      onFill={(text) => fill(bot.id, text)}
+                      miniAppRuns={miniAppRunsState.runs.filter((run) => run.botId === bot.id)}
+                      thumbUrl={thumbUrl}
+                      onToggleRoutine={(routineId, isEnabled) =>
+                        harness.setRoutineEnabled(bot.id, routineId, isEnabled)
+                      }
+                      onOpenLibraryItem={(path) => openLibraryFile(bot.id, path)}
+                      onRename={(name) => setSidebar((state) => renameBot(state, bot.id, name))}
+                      onPickLook={(look) => setSidebar((state) => setBotLook(state, bot.id, look))}
+                      onPickAvatar={(avatar) => setSidebar((state) => setBotAvatar(state, bot.id, avatar))}
+                      onPickOutfit={(outfit) => setSidebar((state) => setBotOutfit(state, bot.id, outfit))}
+                      bots={bots}
+                    />
+                  </GraduatedContext>
                 </PanelFrame>
               </div>
               <AnimatePresence>
                 {skillFiles && (
-                  <SkillFilesDialog
-                    target={skillFiles}
-                    reader={bridge}
-                    onReveal={revealOf(skillFiles)}
-                    onClose={() => setSkillFiles(null)}
+                  <SkillFilesDialog target={skillFiles} reader={bridge} onClose={() => setSkillFiles(null)} />
+                )}
+              </AnimatePresence>
+              <AnimatePresence>
+                {ability && (
+                  <AbilityDialog
+                    opened={ability}
+                    bots={bots}
+                    panelOf={(id) => harness.thread(id).panel}
+                    isOkrOn={harness.isOkrOn}
+                    onReview={(botId, isOn) => harness.setDutyReview(botId, isOn)}
+                    onFill={fill}
+                    onReveal={(skill) => bridge.revealSkill(skill.botId, skill.name)}
+                    onClose={() => setAbility(null)}
                   />
                 )}
               </AnimatePresence>
@@ -292,6 +377,23 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                   fill(run.botId, strings().app.editMiniApp(app.name))
                 }}
               />
+              {guide.isOn && (
+                <GuideOverlay
+                  guide={guide.guide}
+                  reward={guide.reward}
+                  coach={onboarding ? [] : coach}
+                  mainBot={mainBot}
+                  left={sidebarSpan}
+                  right={panelOpen && !isGuidePage ? panelWidth : 0}
+                  onDismiss={guide.dismiss}
+                  onNext={guide.start}
+                  onLookAround={() => {
+                    guide.lookAround()
+                    openBot(MAIN_BOT_ID)
+                  }}
+                  onGraduate={guide.graduate}
+                />
+              )}
               {onboarding && (
                 <Onboarding
                   modelServices={settings.modelServices}
@@ -318,7 +420,12 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                     bridge={bridge}
                     bots={bots}
                     preferences={preferences}
-                    onPreferencesChange={setPreferences}
+                    onPreferencesChange={(next) => {
+                      if (next.theme !== preferences.theme) guide.complete('theme')
+                      setPreferences(next)
+                    }}
+                    isOkrOn={harness.isOkrOn}
+                    onOkrModeChange={harness.saveOkrMode}
                     limits={harness.limits}
                     onLimitsChange={harness.saveLimits}
                     devices={settings.devices}

@@ -146,6 +146,8 @@ function fakeBridge(hasModel = true): NengyongBotBridge {
     isMac: false,
     getLanguage: vi.fn(async () => 'zh' as const),
     setLanguage: vi.fn(async () => {}),
+    getOkrMode: vi.fn(async () => false),
+    setOkrMode: vi.fn(async () => {}),
     send: vi.fn(async () => {}),
     attachmentUrl: (path) => `attachment:${path}`,
     miniAppUrl: (botId, miniAppId, version) => `mini-app:${botId}/${miniAppId}/${version}`,
@@ -156,7 +158,7 @@ function fakeBridge(hasModel = true): NengyongBotBridge {
     miniAppHtml: vi.fn(async () => ''),
     history: vi.fn(async () => []),
     deleteMessages: vi.fn(async () => {}),
-    previews: vi.fn(async () => ({ repo: '明天 **10 点** 开会，见 [CEO](bot:chief)' })),
+    previews: vi.fn(async () => ({ repo: { reply: '明天 **10 点** 开会，见 [CEO](bot:chief)', lastAt: Date.now() } })),
     panel: vi.fn(async () => ({
       duty: dutyOf(''),
       routines: [],
@@ -930,7 +932,7 @@ describe('fresh app', () => {
       within(pinned)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['CEO'])
+    ).toEqual(['CEO0/7'])
     expect(screen.queryByRole('region')).not.toBeInTheDocument()
     expect(vi.mocked(bridge.saveSidebar).mock.calls.at(-1)?.[0].bots).toEqual([MAIN_BOT])
 
@@ -1496,7 +1498,7 @@ describe('App before the onboarding has run', () => {
         within(pinned)
           .getAllByRole('button')
           .map((tile) => tile.textContent),
-      ).toEqual(['CEO', '秘书Bot']),
+      ).toEqual(['CEO0/7', '秘书Bot']),
     )
   })
 
@@ -1512,5 +1514,55 @@ describe('App before the onboarding has run', () => {
     await user.click(screen.getByRole('button', { name: suggestion }))
     expect(screen.getByRole('textbox', { name: '跟 小满 说点什么' }).textContent).toBe(suggestion)
     expect(bridge.send).not.toHaveBeenCalled()
+  })
+})
+
+describe('新手指引', () => {
+  it('opens its checklist from the main bot page', async () => {
+    const { user } = renderDemoApp()
+    await user.click(screen.getByRole('button', { name: /^新手指引/ }))
+    expect(screen.getByRole('heading', { name: '新手指引' })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: '跟 小满 说点什么' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '对话' }))
+    expect(screen.getByRole('textbox', { name: '跟 小满 说点什么' })).toBeInTheDocument()
+  })
+
+  it('counts a message to the main bot as saying hi, on a card and on its tile', async () => {
+    const { user } = renderDemoApp()
+    await user.type(screen.getByRole('textbox', { name: '跟 小满 说点什么' }), '你好{enter}')
+    expect(await screen.findByRole('status', { name: '新手指引做成了第 1 件' })).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: '置顶区' })).getByText('1/7')).toBeInTheDocument()
+  })
+
+  it('fills the message box when the user asks to be shown how to say hi', async () => {
+    const { user } = renderDemoApp()
+    await user.click(screen.getByRole('button', { name: /^新手指引/ }))
+    await user.click(screen.getByRole('button', { name: '带我去做' }))
+    expect(screen.getByRole('textbox', { name: '跟 小满 说点什么' })).toHaveTextContent('你能帮我做什么？')
+  })
+
+  it('counts every tab of the panel once seen', async () => {
+    const { user } = renderDemoApp()
+    await user.click(screen.getByRole('button', { name: '展开面板' }))
+    const tabs = screen.getByRole('group', { name: '面板内容' })
+    for (const name of ['Bot 核心', '小程序', '资料库']) await user.click(within(tabs).getByRole('button', { name }))
+    expect(await screen.findByRole('status', { name: '新手指引做成了第 1 件' })).toBeInTheDocument()
+  })
+
+  it('leaves the main bot with its chat alone once the user graduates', async () => {
+    localStorage.setItem(
+      'nengyongbot:guide',
+      JSON.stringify({
+        startedAt: 0,
+        done: ['hello', 'island', 'hire', 'section', 'routine', 'panel', 'theme'],
+        seenTabs: [],
+        isGraduated: false,
+      }),
+    )
+    const { user } = renderDemoApp()
+    await user.click(screen.getByRole('button', { name: /^新手指引/ }))
+    await user.click(screen.getByRole('button', { name: '毕业' }))
+    expect(screen.queryByRole('button', { name: /^新手指引/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: '跟 小满 说点什么' })).toBeInTheDocument()
   })
 })

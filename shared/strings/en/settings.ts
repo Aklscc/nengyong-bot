@@ -20,6 +20,28 @@ export const settings: Strings['settings'] = {
     debug: 'Debug mode',
     debugHint:
       "Shows the context, each turn's trace and memory changes on the island. You can also switch it from the island.",
+    okrMode: 'OKR mode',
+    okrModeHint:
+      'Give bots an OKR in their duty (quarterly by default) and weekly progress reports. Turning it off keeps the OKRs and their progress.',
+    okrGuide: {
+      title: 'How OKR mode works',
+      intro:
+        'An OKR is how a bot lives up to its duty: the O (objective) is the result wanted this cycle, the KRs (key results) are the numbers that tell it is reached. It suits bots with a clear result to chase; one that just helps you out needs none.',
+      steps: [
+        {
+          title: 'Set an OKR',
+          text: 'Tell the bot what result you want this cycle: quarterly by default, or monthly, or up to a given day. It drafts 1–3 Os, each with 2–4 countable KRs, on a card; it counts once you agree.',
+        },
+        {
+          title: 'Weekly progress',
+          text: 'With the weekly review on, every Monday it updates each KR from the data and tells you which are behind or at risk.',
+        },
+      ],
+      note: 'Once on, every bot gets an OKR card under its duty; open it to see each objective and KR. Turning it off only folds it away: the OKRs and progress stay, and weekly reviews pause.',
+      gotIt: 'Got it',
+      notNow: 'Not now',
+      turnOn: 'Turn on OKR mode',
+    },
   },
   dismissed: {
     title: 'Bot recycle bin',

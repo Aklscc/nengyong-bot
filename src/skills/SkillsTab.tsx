@@ -9,35 +9,24 @@ import { Collapsible } from '../ui/Collapsible'
 import { Icon } from '../ui/Icon'
 import { useFlash } from '../ui/useFlash'
 import { SkillCollections } from './SkillCollections'
-import { SkillDetail } from './SkillDetail'
 import { SkillOfferCard } from './SkillOfferCard'
 import { useSkills } from './SkillsContext'
 import type { SkillUpload } from './useSkillUpload'
-
-/** A skill of one bot, as the panel opens it. */
-export interface SkillKey {
-  botId: string
-  name: string
-}
 
 interface Props {
   bot: Bot // whose panel this is
   bots: Bot[] // the main bot's list is grouped by them
   skills: SkillView[] // what it can use: its own, the main bot's every bot's
-  open: SkillKey | null // the skill shown; the list when null or gone
-  onList: () => void // back to the list from the skill shown
   onFill: (text: string) => void // puts a message in the box for the user to finish and send
   upload: SkillUpload | null // null on a device: skills are uploaded on the computer
 }
 
-/** The skills half of the Bot 核心 tab: the skills installed on this bot, or one of them; on the main bot, every bot's. */
-export function SkillsTab({ bot, bots, skills, open, onList, onFill, upload }: Props) {
+/** The skills part of the Bot 核心 tab: the skills installed on this bot, each opening in a SkillDialog; on the main bot, every bot's. */
+export function SkillsTab({ bot, bots, skills, onFill, upload }: Props) {
   const words = strings().skills.list
   const { manager } = useSkills()
   const [removed, flashRemoved] = useFlash<string[]>()
   const [expanded, setExpanded] = useState<string[]>([])
-  const shown = open && skills.find((skill) => skill.botId === open.botId && skill.name === open.name)
-  const botName = (id: string) => bots.find((candidate) => candidate.id === id)?.name ?? id
   const toggle = (key: string) =>
     setExpanded(expanded.includes(key) ? expanded.filter((open) => open !== key) : [...expanded, key])
   const remove =
@@ -46,24 +35,6 @@ export function SkillsTab({ bot, bots, skills, open, onList, onFill, upload }: P
       await manager.removeSkills(botId, names)
       flashRemoved(names)
     })
-  if (shown)
-    return (
-      <SkillDetail
-        key={`${shown.botId}/${shown.name}/${shown.installedAt}`}
-        skill={shown}
-        botName={botName(shown.botId)}
-        isOthers={shown.botId !== bot.id}
-        onBack={onList}
-        onFill={onFill}
-        onRemove={
-          remove &&
-          (async () => {
-            await remove(shown.botId, [shown.name])
-            onList()
-          })
-        }
-      />
-    )
   const isMain = bot.id === MAIN_BOT_ID
   return (
     <>

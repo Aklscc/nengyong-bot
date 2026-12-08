@@ -70,6 +70,7 @@ export function PhoneTitle({ bot, bots, entries, decisions }: Props) {
               decision={shown}
               pending={pending}
               bots={bots}
+              chatBotId={bot.id}
               onShow={decisions.show}
               onAnswer={(answer) => decisions.answer(shown.seq, answer)}
               onLook={() => {

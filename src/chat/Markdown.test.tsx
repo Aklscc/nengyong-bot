@@ -27,6 +27,8 @@ function renderReply(text: string, openFile = vi.fn(), openSkill = vi.fn()) {
       value={{
         openBot: vi.fn(),
         openFlow: vi.fn(),
+        openFlows: vi.fn(),
+        openDuty: vi.fn(),
         openSkill,
         openSkillFiles: vi.fn(),
         openMiniApp: vi.fn(),

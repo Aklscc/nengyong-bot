@@ -10,6 +10,7 @@ interface Props {
   decision: Decision
   pending: Decision[] // every ask waiting, oldest first: where this one is among them
   bots: Bot[] // whose duty or skills a card is about
+  chatBotId: string // whose chat it is in
   onShow: (seq: number) => void // another of the pending
   onAnswer: (answer: string) => void // a question's
   onLook: () => void // a card's, in full
@@ -21,7 +22,7 @@ interface Props {
  * The island opened on one ask: whose kind and when, what it asks, and its answers in a row; ignoring it is one more
  * choice at the end, quiet. Several waiting: the head pages through them.
  */
-export function AskCard({ decision, pending, bots, onShow, onAnswer, onLook, onIgnore, onUndo }: Props) {
+export function AskCard({ decision, pending, bots, chatBotId, onShow, onAnswer, onLook, onIgnore, onUndo }: Props) {
   const words = strings().island.asks
   const { ask } = decision
   return (
@@ -49,7 +50,7 @@ export function AskCard({ decision, pending, bots, onShow, onAnswer, onLook, onI
         <span className="flex-1" />
         {pending.length > 1 && <Pager decision={decision} pending={pending} onShow={onShow} />}
       </div>
-      <p className="mt-1.5 mr-1 text-md leading-normal font-medium">{askTitle(ask, bots)}</p>
+      <p className="mt-1.5 mr-1 text-md leading-normal font-medium">{askTitle(ask, bots, chatBotId)}</p>
       <Detail decision={decision} />
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {ask.kind === 'question' ? (
