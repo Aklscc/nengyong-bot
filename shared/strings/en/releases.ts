@@ -2,6 +2,15 @@ import type { Strings } from '../../strings'
 
 export const releases: Strings['releases'] = {
   versions: {
+    '1.0.0-beta.7': {
+      title: 'Duties with OKR mode, and a getting-started guide',
+      others: [
+        'While a bot has something waiting on you or tasks running, the island hides its name and level, gives its one line of text to what needs you first (decisions before tasks) and folds the rest into a small mark; clicking it opens the one thing at once, or expands into a list with Your call items first. A bot’s duty card in its own chat no longer repeats its name',
+        'Fixed coding agents and CLI connectors all showing as not installed on Windows, where the system names the path variable Path',
+        'In Settings · Devices, virtual network adapters from VMware, WSL, VirtualBox, Parallels and Docker now rank below the Wi-Fi address, so scanning the code no longer points phones at a virtual subnet',
+        'Dropped the read-only Who can use block from the connector details dialog; tell the main bot in chat which bot gets which MCP servers',
+      ],
+    },
     '1.0.0-beta.6': {
       title: 'Coding agents and more connectors',
       others: [
@@ -68,6 +77,26 @@ export const releases: Strings['releases'] = {
     },
   },
   highlights: {
+    okr: {
+      title: 'Duties and OKR mode: everyday rules in the duty, cycle goals when you want them',
+      text: "A duty is now how a bot works day to day: one line on why it is here, up to 6 things it does (when, what, and how it counts), and what is not its job and whose it is (showing that bot's avatar and name when it belongs to another bot). Objectives and key results move into OKR mode, a global switch under Settings · General · Developer with a ? guide beside it; bots that already had objectives migrate to this quarter's OKR with the switch on, and everyone else starts with it off. While on, Core · Duty in the panel adds an OKR card below the duty card, and both open one dialog: switch on the left between the duty, the OKR overview and each KR; the overview shows overall progress, today's line and four states (On track, At risk, Behind and Met), and each KR lists how it counts, where the data comes from, your part and every progress report. Cycles default to the quarter, or a month or any span from 2 weeks to half a year set in chat, and the panel prompts for the next cycle once one ends. Turning OKR mode off keeps the OKRs and reports and pauses weekly reviews until you turn it back on.",
+      alt: "On the left, the duty card and OKR card under Core · Duty in the panel; on the right, the duty dialog showing what the bot does and what is not its job above, and the 2026 Q4 OKR overview below with overall progress, today's marker, each objective's KRs and the weekly review",
+    },
+    guide: {
+      title: 'Getting started: 7 small tasks to learn the ropes, and a grad cap at the end',
+      text: "The main bot's page now has Chat | Getting started tabs at the top left, with a count under its pinned avatar in the sidebar. Getting started is a checklist of 7 small tasks: say hi to the main bot, tap the island, hire a life assistant, make a section, set a water reminder, visit all four tabs of the panel and change the theme in settings—each counted only when you actually do it. Open a task and click Show me to jump back and follow a blue ring and black hint step by step, even above open dialogs. Finishing each task brings a celebration card and confetti at the top of the chat; finishing all 7 brings a graduation card that folds away the tab and unlocks a grad cap outfit for the main bot. Existing users who have not graduated yet see it too.",
+      alt: "The Getting started checklist on the main bot's page, with 2 done and Hire a life assistant unfolded showing its steps and Show me; at the bottom right, the graduation card after all 7 are done, gifting the main bot a grad cap",
+    },
+    abilities: {
+      title: 'Flows and skills in a dialog: pick on the left, read and manage on the right',
+      text: "Click a flow or skill under Core in the panel, a flow or skill link in a reply, or Follows … on a task or routine, and it opens over the app in a dialog like the library's: the list on the left, the one you picked on the right. A flow shows when to use it, its steps, what to watch out for and its recent runs—each opening the task live view—with Change in chat and Use in chat at the top right. A skill groups the list by collection on the left (and by bot first on the main bot), switches on the right between About (when to use it, the full SKILL.md, its scripts and how often it ran) and Files, and can be removed right there once confirmed. On a phone it rises as a sheet over the panel sheet and closes when dragged down by its handle.",
+      alt: "Top left, the release bot's flows dialog listing two flows on the left and showing the steps, cautions and recent runs of Pre-merge check on the right; bottom right, every bot's skills dialog showing the pdf skill's instructions and scripts",
+    },
+    asleep: {
+      title: 'Bots quiet for 3 days fall asleep in the sidebar',
+      text: 'A bot whose chat has had no new entry for 3 days falls asleep in the sidebar: its avatar closes its eyes, fades and breathes with a drifting z, and the line under its name says how many days it has been quiet (or how long ago it was made if never used). The main bot, bots with a routine on, and bots replying, running a task or waiting on you never sleep. Opening its chat does not wake it—the message box says Say something to wake it…—and once a new entry lands, the island says Awake. A gray z count in the search box filters down to sleeping bots, with a Let go… button on hover.',
+      alt: 'In the sidebar, Family ledger has its eyes closed with a drifting z and says Quiet for 5 days, with a hover card noting that opening the chat will not wake it and a gray z 1 filter in the search box',
+    },
     codingAgent: {
       title: 'Coding agents: hand over the coding, watch it in the task live view',
       text: "Add the coding agents installed on this computer in Settings · Connectors: Claude Code, Codex, Gemini CLI, OpenCode, Kimi Code, CodeBuddy, Pi, Oh My Pi and Antigravity. From then on, when a bot's background task needs code written, a bug fixed or tests run, it hands the work to one of them, which works in the folder you gave without asking you to confirm each step. Click a task's card in the chat or a task under Activity in the panel to open its live view: who is working, on which model, in which folder and for how long, and step by step what it read, changed and ran; you can also switch to a read-only terminal for its raw output. After 2 minutes with no output it tells you the task may be stuck, and you can wait or stop it; stopping ends every process it started. Click Go on under a finished or stopped task, and the next task picks up in the same session.",
