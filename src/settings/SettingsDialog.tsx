@@ -62,6 +62,8 @@ export function SettingsDialog({
   bots,
   preferences,
   onPreferencesChange,
+  isOkrOn,
+  onOkrModeChange,
   limits,
   onLimitsChange,
   services,
@@ -126,7 +128,13 @@ export function SettingsDialog({
           </button>
         </nav>
         {page === 'general' && (
-          <GeneralSettings bridge={bridge} preferences={preferences} onPreferencesChange={onPreferencesChange} />
+          <GeneralSettings
+            bridge={bridge}
+            preferences={preferences}
+            onPreferencesChange={onPreferencesChange}
+            isOkrOn={isOkrOn}
+            onOkrModeChange={onOkrModeChange}
+          />
         )}
         {page === 'model' && <ModelSettings bridge={bridge} services={services} onServicesChange={onServicesChange} />}
         {page === 'connectors' && <ConnectorsSettings bridge={bridge} />}

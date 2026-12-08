@@ -9,7 +9,7 @@ const SHEET_BELOW_PX = 640 // Tailwind's sm breakpoint, where the max-sm: classe
 
 interface Props {
   title: string // over the list: whose these are
-  list: ReactNode // the items, each a button that shows it
+  list: ReactNode | null // the items, each a button that shows it; null: the item alone, in a narrower dialog
   listName: string // what the list holds, on a phone's way back to it
   backLabel: string
   isListShown: boolean // on a phone, the list in place of the item
@@ -23,7 +23,7 @@ interface Props {
 }
 
 /**
- * A list on the left and the item picked from it on the right, over the whole app.
+ * A list on the left and the item picked from it on the right, over the whole app; or the item alone.
  * On a phone a sheet instead, holding one of the two at a time: the item first, the list a step back.
  */
 export function ListDetailDialog({
@@ -43,13 +43,14 @@ export function ListDetailDialog({
   const isSheet = useWindowWidth() < SHEET_BELOW_PX
   return (
     <Dialog
-      labelledBy="list-detail-title"
+      labelledBy={list ? 'list-detail-title' : 'list-detail-heading'}
       onClose={onClose}
       sheet={isSheet ? 'front' : undefined}
-      className="flex h-[min(760px,90vh)] w-[min(1100px,94vw)] overflow-hidden rounded-2xl bg-surface max-sm:mx-0 max-sm:mt-auto max-sm:mb-0 max-sm:h-[88dvh] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:flex-col max-sm:rounded-b-none max-sm:bg-canvas"
+      className="flex h-[min(760px,90vh)] w-[min(1100px,94vw)] has-[nav[hidden]]:w-[min(760px,94vw)] overflow-hidden rounded-2xl bg-surface max-sm:mx-0 max-sm:mt-auto max-sm:mb-0 max-sm:h-[88dvh] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:flex-col max-sm:rounded-b-none max-sm:bg-canvas"
     >
       <nav
         aria-labelledby="list-detail-title"
+        hidden={!list}
         data-shown={isListShown}
         className="flex w-[240px] shrink-0 flex-col border-r border-line bg-canvas max-sm:min-h-0 max-sm:w-full max-sm:flex-1 max-sm:border-0 max-sm:data-[shown=false]:hidden"
       >
@@ -67,13 +68,16 @@ export function ListDetailDialog({
         className="grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)] max-sm:grid-cols-1 max-sm:grid-rows-[auto_minmax(0,1fr)_auto] max-sm:data-[shown=false]:hidden"
       >
         <header className="col-start-1 row-start-1 flex min-w-0 items-center gap-3 border-b border-line py-3 pl-6 max-sm:flex-col max-sm:items-stretch max-sm:gap-2 max-sm:border-0 max-sm:px-4.5 max-sm:pt-0">
-          <span className="text-soft sm:hidden">
+          <span hidden={!list} className="text-soft sm:hidden">
             <BackButton label={backLabel} onClick={onShowList}>
               {listName}
             </BackButton>
           </span>
           <span className="min-w-0 flex-1">
-            <h3 className="truncate text-md font-semibold max-sm:text-xl max-sm:break-all max-sm:whitespace-normal">
+            <h3
+              id="list-detail-heading"
+              className="truncate text-md font-semibold max-sm:text-xl max-sm:break-all max-sm:whitespace-normal"
+            >
               {heading}
             </h3>
             <p className="truncate text-xs text-muted max-sm:mt-0.5 max-sm:text-sm">{facts}</p>

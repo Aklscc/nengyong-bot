@@ -33,6 +33,7 @@ export const app = {
     readTaskProcess: '读取任务的过程失败',
     readDecisions: '读取等你决定的事失败',
     readLimits: '读取精细化配置失败',
+    readOkrMode: '读取 OKR 模式失败',
     switchRoutine: '切换例行任务失败',
     switchReview: '切换每周复盘失败',
     openFile: '打开文件失败',

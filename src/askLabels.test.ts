@@ -11,7 +11,7 @@ const dutyOf = (botId: string): Ask => ({
     offer: 'o1',
     botId,
     baseVersion: 1,
-    plan: { purpose: '写稿', objectives: [], outOfScope: [] },
+    plan: { purpose: '写稿', responsibilities: [], outOfScope: [] },
     changes: [],
     isReviewOn: false,
   },

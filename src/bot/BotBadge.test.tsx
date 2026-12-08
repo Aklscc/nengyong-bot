@@ -40,6 +40,7 @@ const renderBadge = (bot: Bot, { entries = [], panel = PANEL }: { entries?: Entr
         openBot: vi.fn(),
         openFlow,
         openFlows: vi.fn(),
+        openDuty: vi.fn(),
         openSkill: vi.fn(),
         openSkillFiles: vi.fn(),
         openMiniApp: vi.fn(),

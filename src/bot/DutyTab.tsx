@@ -1,102 +1,159 @@
-import type { RoutineView } from '../../shared/bridge'
-import type { Duty, KeyResult, Objective } from '../../shared/duty'
+import { Fragment } from 'react'
+import { type Duty, latestReport, type Okr, okrRatio } from '../../shared/duty'
+import { cycleLabel, cycleProgress, daysLeft } from '../../shared/okrCycle'
 import { strings } from '../../shared/strings'
+import { ELAPSED_REFRESH_MS } from '../elapsedLabel'
+import { useNavigation } from '../NavigationContext'
 import { Icon } from '../ui/Icon'
-import { Switch } from '../ui/Switch'
-import { PanelAddRow, PanelCard, PanelSectionTitle } from './PanelCard'
+import { useNow } from '../ui/useNow'
+import { OkrBar, percent, VerdictLabel } from './OkrParts'
+import { PanelAddRow, PanelCard } from './PanelCard'
 
 interface Props {
+  botId: string
   duty: Duty
-  routines: RoutineView[] // its weekly review is one of them
+  isOkrOn: boolean
   onFill: (text: string) => void // puts a message in the box for the user to finish and send
-  onReview?: (isOn: boolean) => void // absent on a device: the review is switched on the computer
 }
 
-/** The panel's 职责 list: why the bot is there, its objectives and their key results, and whether it reviews them weekly. */
-export function DutyTab({ duty, routines, onFill, onReview }: Props) {
+/**
+ * The panel's 职责: why the bot is there and what it does, when; while OKR mode is on, how far its OKR has come. Each card
+ * opens the duty dialog, where the rest is.
+ */
+export function DutyTab({ botId, duty, isOkrOn, onFill }: Props) {
   const words = strings().bot.duty
-  if (!duty.objectives.length) return <NotSet purpose={duty.purpose} onFill={onFill} />
-  const isReviewOn = routines.some((routine) => routine.id === duty.reviewRoutineId && routine.isEnabled)
+  const { openDuty } = useNavigation()
+  if (!duty.version) return <NotSet purpose={duty.purpose} onFill={onFill} />
   return (
     <>
-      <p className="pt-3.5 pb-2.5 text-sm text-muted">{words.intro}</p>
-      <PanelCard className="px-3.5 py-3">
-        <small className="text-xs text-muted">{words.purpose}</small>
-        <p className="mt-0.5 text-lg leading-normal font-medium text-ink">{duty.purpose}</p>
-        <small className="mt-1.5 block text-xs text-muted">{words.version(duty.version)}</small>
-      </PanelCard>
-      <PanelSectionTitle>{words.objectives}</PanelSectionTitle>
-      <ol aria-label={words.objectives} className="flex flex-col gap-2.5">
-        {duty.objectives.map((objective, index) => (
-          <li key={objective.id}>
-            <ObjectiveCard objective={objective} index={index + 1} />
-          </li>
-        ))}
-      </ol>
-      <PanelCard className="mt-2.5 flex items-center gap-3 p-3 leading-[1.4]">
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-md text-ink">{words.review}</span>
-          <small className="text-sm text-soft">{isReviewOn ? words.reviewOn : words.reviewOff}</small>
+      <SectionHead title={words.title} note={words.version(duty.version)} />
+      <button
+        type="button"
+        onClick={() => openDuty(botId, { kind: 'duty' })}
+        className="flex w-full flex-col rounded-lg bg-surface px-3.5 pt-3.5 pb-3 text-left shadow-ring"
+      >
+        <span className="flex items-start gap-3">
+          <span className="min-w-0 flex-1 text-lg leading-normal font-medium text-balance break-keep wrap-anywhere text-ink">
+            {duty.purpose}
+          </span>
+          <span className="mt-1 text-muted">
+            <Icon name="chevron" size={16} />
+          </span>
         </span>
-        {onReview && <Switch label={words.review} isOn={isReviewOn} onChange={onReview} />}
-      </PanelCard>
-      {duty.outOfScope.length > 0 && (
-        <>
-          <PanelSectionTitle>{words.outOfScope}</PanelSectionTitle>
-          <PanelCard>
-            <ul aria-label={words.outOfScope} className="divide-y divide-line">
-              {duty.outOfScope.map((line) => (
-                <li key={line} className="p-3 text-sm text-soft">
-                  {line}
-                </li>
-              ))}
-            </ul>
-          </PanelCard>
-        </>
-      )}
+        {duty.responsibilities.length > 0 && (
+          <span className="mt-3 grid grid-cols-[fit-content(40%)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1.5 border-t border-line pt-3 text-md leading-normal">
+            {duty.responsibilities.map((responsibility) => (
+              <Fragment key={`${responsibility.when}-${responsibility.what}`}>
+                <span className="text-sm whitespace-nowrap text-muted">{responsibility.when}</span>
+                <span className="text-ink">{responsibility.what}</span>
+              </Fragment>
+            ))}
+          </span>
+        )}
+      </button>
+      {isOkrOn && <OkrSection okr={duty.okr} onOpen={() => openDuty(botId, { kind: 'overview' })} onFill={onFill} />}
       <PanelAddRow title={words.adjust} hint={words.adjustHint} onClick={() => onFill(words.adjustStarter)} />
     </>
   )
 }
 
-function ObjectiveCard({ objective, index }: { objective: Objective; index: number }) {
-  const words = strings().bot.duty
-  const met = objective.keyResults.filter((keyResult) => keyResult.progress?.verdict === 'met').length
+/** A section's name, and on the right what version or cycle its card is of. */
+function SectionHead({ title, note }: { title: string; note?: string }) {
   return (
-    <PanelCard className="divide-y divide-line">
-      <h6 className="flex items-baseline gap-2 px-3 py-2.5 leading-[1.35]">
-        <span className="shrink-0 text-xs text-muted">{words.objective(index)}</span>
-        <span className="min-w-0 flex-1 text-md font-medium text-ink">{objective.name}</span>
-        <span className="shrink-0 text-xs text-muted">{words.met(met, objective.keyResults.length)}</span>
-      </h6>
-      <ul aria-label={objective.name} className="divide-y divide-line">
-        {objective.keyResults.map((keyResult) => (
-          <li key={keyResult.text}>
-            <KeyResultRow keyResult={keyResult} />
-          </li>
-        ))}
-      </ul>
-    </PanelCard>
+    <h5 className="flex items-baseline justify-between gap-3 pt-[18px] pb-2 text-md">
+      <span className="font-semibold text-ink">{title}</span>
+      {note && <small className="truncate text-sm text-muted">{note}</small>}
+    </h5>
   )
 }
 
-function KeyResultRow({ keyResult: { text, window, source, progress } }: { keyResult: KeyResult }) {
-  const words = strings().bot.duty
+function OkrSection({
+  okr,
+  onOpen,
+  onFill,
+}: {
+  okr: Okr | undefined
+  onOpen: () => void
+  onFill: (text: string) => void
+}) {
+  const words = strings().bot.okr
+  const now = useNow(ELAPSED_REFRESH_MS)
+  if (!okr)
+    return (
+      <>
+        <SectionHead title={words.title} />
+        <DraftCard title={words.notSet} hint={words.notSetHint} onClick={() => onFill(words.draftStarter)} />
+      </>
+    )
+  const label = cycleLabel(okr.cycle)
+  const left = daysLeft(okr.cycle, now)
+  if (!left)
+    return (
+      <>
+        <SectionHead title={words.title} note={words.cycleEnded(label)} />
+        <DraftCard title={words.ended} hint={words.endedHint} onClick={() => onFill(words.nextStarter)} />
+      </>
+    )
+  const ratio = okrRatio(okr)
   return (
-    <div className="px-3 pt-2.5 pb-3 text-sm leading-[1.4]">
-      <span className="block text-ink">{text}</span>
-      <span className="mt-1 block text-xs text-soft tabular-nums">{progress?.text ?? words.noProgress}</span>
-      <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-bubble">
-        <span
-          data-verdict={progress?.verdict}
-          style={{ width: `${Math.round((progress?.ratio ?? 0) * 100)}%` }}
-          className="block h-full rounded-full bg-ink data-[verdict=behind]:bg-warning"
-        />
+    <>
+      <SectionHead title={words.title} note={words.cycleLeft(label, left)} />
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex w-full flex-col gap-2.5 rounded-lg bg-surface px-3.5 pt-3.5 pb-3 text-left shadow-ring"
+      >
+        <span className="flex items-baseline gap-2">
+          <b className="text-lg font-semibold tabular-nums">{percent(ratio)}</b>
+          <small className="flex-1 text-sm text-soft">{words.overall}</small>
+          <span className="self-center text-muted">
+            <Icon name="chevron" size={16} />
+          </span>
+        </span>
+        <span className="flex">
+          <OkrBar ratio={ratio} elapsed={cycleProgress(okr.cycle, now)} />
+        </span>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-soft">
+          <span className="whitespace-nowrap">
+            {words.counts(okr.objectives.length, okr.objectives.flatMap((objective) => objective.keyResults).length)}
+          </span>
+          <NeedsYou okr={okr} />
+        </span>
+      </button>
+    </>
+  )
+}
+
+/** How many key results are behind or at risk, the ones to look at; all on track when none. */
+function NeedsYou({ okr }: { okr: Okr }) {
+  const words = strings().bot.okr
+  const verdicts = okr.objectives.flatMap((objective) =>
+    objective.keyResults.flatMap((keyResult) => latestReport(keyResult)?.verdict ?? []),
+  )
+  const shown = (['behind', 'atRisk'] as const).filter((verdict) => verdicts.includes(verdict))
+  if (!shown.length) return verdicts.length ? <VerdictLabel verdict="onTrack">{words.allOnTrack}</VerdictLabel> : null
+  return shown.map((verdict) => (
+    <VerdictLabel key={verdict} verdict={verdict}>
+      {words.verdictCount(verdicts.filter((each) => each === verdict).length, words.verdicts[verdict])}
+    </VerdictLabel>
+  ))
+}
+
+function DraftCard({ title, hint, onClick }: { title: string; hint: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center gap-3 rounded-lg bg-surface px-3.5 py-3 text-left leading-[1.35] shadow-ring"
+    >
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="text-md text-soft">{title}</span>
+        <small className="text-sm text-muted">{hint}</small>
       </span>
-      <small className="mt-1 block text-xs text-muted">
-        {[window, source, progress && words.verdicts[progress.verdict]].filter(Boolean).join(' · ')}
-      </small>
-    </div>
+      <span className="text-muted">
+        <Icon name="plus" size={16} />
+      </span>
+    </button>
   )
 }
 

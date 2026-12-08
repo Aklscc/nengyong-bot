@@ -90,9 +90,9 @@ export const harness = {
     reviewName: '每周复盘',
     greeting: (name: string, purpose: string) =>
       [
-        `我是${name}，刚来。开工前先把职责定下来：以后我照着它做事，你也照着它验收我。`,
+        `我是${name}，刚来。开工前先把职责定下来：以后我照着它做事，你也照着它看我。`,
         purpose ? `现在我只知道一句：「${purpose}」。` : '',
-        '第一个问题：**你最想要我做到什么结果？**说结果就行，不用说怎么做。',
+        '第一个问题：**你想让我管哪些事？**说说平时要我做什么就行。',
       ]
         .filter(Boolean)
         .join('\n\n'),

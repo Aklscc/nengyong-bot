@@ -50,7 +50,12 @@ function fold(state: Fold, entry: Entry): Fold {
     case 'propose_duty': {
       const offer = DutyOffer.safeParse(output).data
       if (!offer) return state
-      const text = [offer.plan.purpose, ...offer.plan.objectives.map((objective) => objective.name)].join(' · ')
+      const { purpose, responsibilities, okr } = offer.plan
+      const text = [
+        purpose,
+        ...responsibilities.map((responsibility) => responsibility.what),
+        ...(okr?.objectives.map((objective) => objective.name) ?? []),
+      ].join(' · ')
       return { ...state, names: { ...state.names, [offer.offer]: text } }
     }
     case 'update_my_name':

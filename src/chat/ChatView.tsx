@@ -275,11 +275,7 @@ export function ChatView({
           sidebar={sidebar}
           botId={bot.id}
           files={draft.files}
-          menu={composerMenu(
-            thread.panel.duty.objectives.length > 0,
-            (text) => editDraft(fillWith(text)),
-            onUploadSkill,
-          )}
+          menu={composerMenu(thread.panel.duty.version > 0, (text) => editDraft(fillWith(text)), onUploadSkill)}
           sendKey={sendKey}
           isReplying={Boolean(progress)}
           onStop={onStopReply}

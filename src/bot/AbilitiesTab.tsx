@@ -18,20 +18,24 @@ interface Props {
   panel: PanelData
   ability: Ability
   onAbility: (ability: Ability) => void
+  isOkrOn: boolean
   onFill: (text: string) => void // puts a message in the box for the user to finish and send
-  onReview?: (isOn: boolean) => void // absent on a device
 }
 
-/** The panel's Bot 核心 tab: what a bot is there to achieve (duty), and its ways of working, learned (flows) or installed (skills). */
-export function AbilitiesTab({ bot, bots, panel, ability, onAbility, onFill, onReview }: Props) {
+/** The panel's Bot 核心 tab: why a bot is there and what it does (duty), and its ways of working, learned (flows) or installed (skills). */
+export function AbilitiesTab({ bot, bots, panel, ability, isOkrOn, onAbility, onFill }: Props) {
   const words = strings().bot.panel.abilityKinds
-  const counts = { duty: panel.duty.objectives.length || '', flows: panel.flows.length, skills: panel.skills.length }
+  const counts = {
+    duty: panel.duty.responsibilities.length || '',
+    flows: panel.flows.length,
+    skills: panel.skills.length,
+  }
   const shared = useSkills().upload
   const upload = shared ? { ...shared, offer: shared.offer?.botId === bot.id ? shared.offer : null } : null // picked for another bot
   const content = () => {
     switch (ability) {
       case 'duty':
-        return <DutyTab duty={panel.duty} routines={panel.routines} onFill={onFill} onReview={onReview} />
+        return <DutyTab botId={bot.id} duty={panel.duty} isOkrOn={isOkrOn} onFill={onFill} />
       case 'flows':
         return <FlowsTab botId={bot.id} flows={panel.flows} tasks={panel.tasks} onFill={onFill} />
       case 'skills':

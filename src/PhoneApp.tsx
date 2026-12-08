@@ -5,6 +5,7 @@ import type { NengyongBotBridge } from '../shared/bridge'
 import { latestVersion, type MiniApp } from '../shared/miniApp'
 import type { SidebarState } from '../shared/sidebar'
 import { AbilityDialog, type OpenedAbility, openedSkill } from './bot/AbilityDialog'
+import type { DutyPage } from './bot/DutyDialog'
 import { BotPanel } from './bot/BotPanel'
 import { BotActivityContext, useBotActivities } from './bot/botActivity'
 import { usePanelNav } from './bot/usePanelNav'
@@ -109,6 +110,7 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
     front && front.botId === bot?.id ? thread.panel.miniApps.find((app) => app.id === front.miniAppId) : undefined
   const navigation = {
     openBot,
+    openDuty: (dutyBotId: string, page: DutyPage) => setAbility({ kind: 'duty', botId: dutyBotId, page }),
     openFlow: (flowBotId: string, flowId: string) => setAbility({ kind: 'flow', botId: flowBotId, flowId }),
     openFlows: panelNav.openFlows,
     openSkill: (skillBotId: string, name: string) => setAbility(openedSkill(shownId, { botId: skillBotId, name })),
@@ -185,6 +187,7 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
                       tab={panelNav.tab}
                       task={panelNav.task}
                       ability={panelNav.ability}
+                      isOkrOn={harness.isOkrOn}
                       onTab={panelNav.changeTab}
                       onAbility={panelNav.setAbility}
                       onFill={(text) => fill(bot.id, text)}
@@ -209,6 +212,7 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
                     opened={ability}
                     bots={sidebar.bots}
                     panelOf={(id) => harness.thread(id).panel}
+                    isOkrOn={harness.isOkrOn}
                     onFill={fill}
                     onClose={() => setAbility(null)}
                   />

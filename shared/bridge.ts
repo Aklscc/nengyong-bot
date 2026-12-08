@@ -69,6 +69,8 @@ export interface NengyongBotBridge {
   // back; throws a readable reason when the ask no longer waits
   ignoreAsk: (botId: string, seq: number, isIgnored: boolean) => Promise<void>
   setDutyReview: (botId: string, isOn: boolean) => Promise<void> // its weekly review, a routine made the first time it is turned on
+  getOkrMode: () => Promise<boolean> // one switch for every bot: off, no bot sets, reports or reviews an OKR
+  setOkrMode: (isOn: boolean) => Promise<void> // off pauses every weekly review, on resumes those; the OKRs stay
   skillFiles: (ref: SkillRef) => Promise<SkillFileView[]> // for the files dialog, SKILL.md first
   skillFile: (ref: SkillRef, path: string) => Promise<string | null> // its text; null when it is not text or too big
   revealSkill: (botId: string, name: string) => Promise<void> // shows its folder in Finder
@@ -221,6 +223,7 @@ export type HarnessEvent =
   | { kind: 'routines'; botId: string; routines: RoutineView[] }
   | { kind: 'flows'; botId: string; flows: Flow[] }
   | { kind: 'duty'; botId: string; duty: Duty }
+  | { kind: 'okr-mode'; isOn: boolean }
   | { kind: 'skills'; botId: string; skills: SkillView[] } // what its panel lists: the main bot's lists every bot's
   | { kind: 'mini-apps'; botId: string; miniApps: MiniApp[] }
   | { kind: 'mini-app-data'; botId: string; miniAppId: string; data: unknown; dataAt: number } // a task put new data in

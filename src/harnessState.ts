@@ -50,6 +50,7 @@ export type ThreadEvent =
           | 'bot-dismissed'
           | 'open-settings'
           | 'open-bot'
+          | 'okr-mode'
           | 'devices'
           | 'pairing'
           | 'update-progress'

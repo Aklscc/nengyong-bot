@@ -12,6 +12,7 @@ import {
   saveLibraryFile,
 } from '../harness/library'
 import { createLimits } from '../harness/limits'
+import { createOkrMode } from '../harness/okrMode'
 import { createCliTools } from '../harness/cliTools'
 import { createCodingAgents } from '../harness/codingAgents'
 import { createMcp, serversOf } from '../harness/mcp'
@@ -80,6 +81,7 @@ const SkillFilePath = z.string().min(1).max(1000)
 export function createHandlers({ home, dataDir, store, emit, window, onLanguageChange }: Context) {
   const modelServices = createModelServices(home)
   const limits = createLimits(home)
+  const okrMode = createOkrMode(home, store, emit)
   const mcpAuth = createMcpAuth({ store: createMcpLoginStore(home), openUrl: (url) => void shell.openExternal(url) })
   const mcp = createMcp(home, limits.get, mcpAuth)
   // a roster means the app was used before connectors: the coding agents it found then stay in use
@@ -126,6 +128,7 @@ export function createHandlers({ home, dataDir, store, emit, window, onLanguageC
       notify(event)
     },
     limits: limits.get,
+    isOkrOn: okrMode.isOn,
   })
   app.on('will-quit', () => {
     harness.stopAllTasks()
@@ -273,6 +276,8 @@ export function createHandlers({ home, dataDir, store, emit, window, onLanguageC
     loginMcpServer: (name) => withBots(mcp.login(name)),
     cancelMcpLogin: () => mcp.cancelLogin(),
     getLimits: () => limits.get(),
+    getOkrMode: () => okrMode.isOn(),
+    setOkrMode: (isOn) => okrMode.set(z.boolean().parse(isOn)),
     setLimits: (input) => {
       const saved = limits.save(input)
       harness.startWaitingTasks()

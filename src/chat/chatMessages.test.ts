@@ -167,7 +167,7 @@ it('shows each duty card once, as waiting, answered or replaced by a newer card 
     offer: id,
     botId,
     baseVersion: 0,
-    plan: { purpose: '', objectives: [], outOfScope: [] },
+    plan: { purpose: '', responsibilities: [], outOfScope: [] },
     changes: [],
     isReviewOn: false,
   })

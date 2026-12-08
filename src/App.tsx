@@ -6,6 +6,7 @@ import { isUnfinished, type NengyongBotBridge } from '../shared/bridge'
 import { latestVersion, type MiniApp } from '../shared/miniApp'
 import type { SidebarState } from '../shared/sidebar'
 import { AbilityDialog, type OpenedAbility, openedSkill } from './bot/AbilityDialog'
+import type { DutyPage } from './bot/DutyDialog'
 import { BotPanel } from './bot/BotPanel'
 import { asleepOf } from './asleep'
 import { BotActivityContext, useBotActivities } from './bot/botActivity'
@@ -145,6 +146,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
   const viewing = front?.botId === bot.id ? thread.panel.miniApps.find((app) => app.id === front.miniAppId) : undefined
   const navigation = {
     openBot,
+    openDuty: (dutyBotId: string, page: DutyPage) => setAbility({ kind: 'duty', botId: dutyBotId, page }),
     openFlow: (flowBotId: string, flowId: string) => setAbility({ kind: 'flow', botId: flowBotId, flowId }),
     openFlows: panelNav.openFlows,
     openSkill: (skillBotId: string, name: string) => setAbility(openedSkill(bot.id, { botId: skillBotId, name })),
@@ -241,13 +243,13 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                     tab={panelNav.tab}
                     task={panelNav.task}
                     ability={panelNav.ability}
+                    isOkrOn={harness.isOkrOn}
                     onTab={panelNav.changeTab}
                     onAbility={panelNav.setAbility}
                     onFill={(text) => fill(bot.id, text)}
                     miniAppRuns={miniAppRunsState.runs.filter((run) => run.botId === bot.id)}
                     thumbUrl={thumbUrl}
                     onToggleRoutine={(routineId, isEnabled) => harness.setRoutineEnabled(bot.id, routineId, isEnabled)}
-                    onReview={(isOn) => harness.setDutyReview(bot.id, isOn)}
                     onOpenLibraryItem={(path) => openLibraryFile(bot.id, path)}
                     onRename={(name) => setSidebar((state) => renameBot(state, bot.id, name))}
                     onPickLook={(look) => setSidebar((state) => setBotLook(state, bot.id, look))}
@@ -268,6 +270,8 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                     opened={ability}
                     bots={bots}
                     panelOf={(id) => harness.thread(id).panel}
+                    isOkrOn={harness.isOkrOn}
+                    onReview={(botId, isOn) => harness.setDutyReview(botId, isOn)}
                     onFill={fill}
                     onReveal={(skill) => bridge.revealSkill(skill.botId, skill.name)}
                     onClose={() => setAbility(null)}
@@ -328,6 +332,8 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                     bots={bots}
                     preferences={preferences}
                     onPreferencesChange={setPreferences}
+                    isOkrOn={harness.isOkrOn}
+                    onOkrModeChange={harness.saveOkrMode}
                     limits={harness.limits}
                     onLimitsChange={harness.saveLimits}
                     devices={settings.devices}

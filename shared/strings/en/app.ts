@@ -36,6 +36,7 @@ export const app: Strings['app'] = {
     readTaskProcess: 'Could not read what the task did',
     readDecisions: 'Could not read what the bots are waiting on',
     readLimits: 'Could not read the limits',
+    readOkrMode: 'Could not read OKR mode',
     switchRoutine: 'Could not switch the routine',
     switchReview: 'Could not switch the weekly review',
     openFile: 'Could not open the file',

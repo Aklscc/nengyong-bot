@@ -57,6 +57,7 @@ export const DEVICE_METHODS = [
   'skillFile',
   'getSidebar',
   'getLimits',
+  'getOkrMode',
 ] as const satisfies readonly (keyof NengyongBotBridge)[]
 
 /** The HTTP API a paired browser uses in place of preload's IPC; every path but these few needs the device's cookie. */

@@ -146,6 +146,8 @@ function fakeBridge(hasModel = true): NengyongBotBridge {
     isMac: false,
     getLanguage: vi.fn(async () => 'zh' as const),
     setLanguage: vi.fn(async () => {}),
+    getOkrMode: vi.fn(async () => false),
+    setOkrMode: vi.fn(async () => {}),
     send: vi.fn(async () => {}),
     attachmentUrl: (path) => `attachment:${path}`,
     miniAppUrl: (botId, miniAppId, version) => `mini-app:${botId}/${miniAppId}/${version}`,

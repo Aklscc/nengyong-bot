@@ -16,6 +16,24 @@ export const settings = {
     developer: '开发者',
     debug: '调试模式',
     debugHint: '在灵动岛显示上下文、每轮过程和记忆变化。点开灵动岛也能切换。',
+    okrMode: 'OKR 模式',
+    okrModeHint: '在职责里给 Bot 定 OKR（默认按季度），每周报进度。关掉时 OKR 和进展都留着。',
+    okrGuide: {
+      title: 'OKR 模式怎么用',
+      intro:
+        'OKR 是做到职责的方式：O（目标）是这一期要的结果，KR（关键结果）是用哪几个数验收。适合有明确结果要追的 Bot；只是帮你干活的，不用定。',
+      steps: [
+        {
+          title: '定 OKR',
+          text: '跟 Bot 说这一期要什么结果，默认按季度，也能按月或到某一天为止。它起草 1–3 个 O、每个 2–4 条数得清的 KR，出一张卡，你点「定下来」才算数。',
+        },
+        { title: '每周报进度', text: '打开每周复盘，每周一它按数据更新每条 KR，落后、有风险的单独告诉你。' },
+      ],
+      note: '打开后，每个 Bot 的职责下面多一张 OKR 卡片，点开看每个目标和 KR。关掉只是收起来：OKR 和进展都留着，每周复盘暂停。',
+      gotIt: '知道了',
+      notNow: '先不开',
+      turnOn: '打开 OKR 模式',
+    },
   },
   dismissed: {
     title: 'Bot 回收站',

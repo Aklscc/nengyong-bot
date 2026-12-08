@@ -99,9 +99,9 @@ export const harness: Strings['harness'] = {
     reviewName: 'Weekly review',
     greeting: (name, purpose) =>
       [
-        `I'm ${name}, just joined. Before I start, let's settle my duty: I'll work by it, and you can check my work against it.`,
+        `I'm ${name}, just joined. Before I start, let's settle my duty: I'll work by it, and you can judge my work by it.`,
         purpose ? `All I know so far: "${purpose}".` : '',
-        'First question: **what result do you most want from me?** Just the result, not how to get there.',
+        'First question: **what would you like me to take care of?** Just tell me what you want me to do day to day.',
       ]
         .filter(Boolean)
         .join('\n\n'),
