@@ -59,6 +59,7 @@ interface Props {
   decisions: Decisions // what waits on the user in this chat: a tail on the resting island, a card once opened
   accent?: string // the colour of the user's bubbles, on a card looked at in full
   onAnswerDuty?: (offer: string, isAccepted: boolean, isReviewOn: boolean) => Promise<void>
+  onOpen?: () => void
 }
 
 interface View {
@@ -89,7 +90,7 @@ export function BotIsland(props: Props) {
     onDismissNotice,
     onDebugChange,
   } = props
-  const { decisions, accent, onAnswerDuty } = props
+  const { decisions, accent, onAnswerDuty, onOpen } = props
   const navigation = useNavigation()
   // the card the island opened on, in whose chat: the island stays as the chat turns to another bot
   const [opened, setOpened] = useState<{ botId: string; card: 'details' | 'agenda' } | null>(null)
@@ -133,7 +134,10 @@ export function BotIsland(props: Props) {
     setTab(next)
     setOpened({ botId: bot.id, card: 'details' })
   }
-  const expand = () => openOn('context')
+  const expand = () => {
+    onOpen?.()
+    openOn('context')
+  }
   const openTrace = () => openOn('trace')
   const chatTrace = traces.find((trace) => trace.id === bot.id)
   // onReach: on a card that opened by itself, reaching for it keeps it open; the same wrapper either way, so the
@@ -170,6 +174,7 @@ export function BotIsland(props: Props) {
   const processOf = (taskId: string) => processes[taskId]
   const openTask = (taskId: string) => navigation.openTask({ botId: bot.id, taskId })
   const openAgenda = () => {
+    onOpen?.()
     const [ask] = pending
     const [task] = running
     if (pending.length + running.length > 1) return setOpened({ botId: bot.id, card: 'agenda' })
@@ -253,7 +258,7 @@ export function BotIsland(props: Props) {
   const { key, content } = view()
 
   return (
-    <div ref={ref}>
+    <div ref={ref} data-guide="island">
       <Island view={key}>{content}</Island>
       <AnimatePresence>
         {looked && (

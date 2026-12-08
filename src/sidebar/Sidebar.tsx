@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { type KeyboardEvent, type PointerEvent, useRef, useState } from 'react'
+import { type KeyboardEvent, type PointerEvent, type ReactNode, useRef, useState } from 'react'
 import { type Bot, newBotId } from '../../shared/bot'
 import type { SidebarState } from '../../shared/sidebar'
 import { CreateBotDialog } from '../bot/CreateBotDialog'
@@ -33,6 +33,8 @@ interface Props {
   onLayout: (next: SidebarLayout) => void
   onUsage: () => void
   onSettings: () => void
+  mainBadge?: ReactNode
+  newBotName?: string
 }
 
 /** The icon rail and the bot list beside it: the list's width (dragged live here and handed to the app on release, or keyboard), folding it away, and the overlays their parts open. */
@@ -49,6 +51,8 @@ export function Sidebar({
   onLayout,
   onUsage,
   onSettings,
+  mainBadge,
+  newBotName,
 }: Props) {
   const menus = useSidebarMenus()
   const [creating, setCreating] = useState(false)
@@ -121,6 +125,7 @@ export function Sidebar({
         openBotMenu: menus.openBotMenu,
         openSectionMenu: menus.openSectionMenu,
         letGo: (bot) => menus.setConfirmation(letGoConfirmation(bot, onSidebarChange)),
+        mainBadge,
       }}
     >
       <aside data-sidebar className="relative flex shrink-0 border-r border-line bg-side">
@@ -202,7 +207,9 @@ export function Sidebar({
           {menus.confirmation && <ConfirmDialog {...menus.confirmation} onClose={() => menus.setConfirmation(null)} />}
         </AnimatePresence>
         <AnimatePresence>
-          {creating && <CreateBotDialog onCreate={createAndOpen} onClose={() => setCreating(false)} />}
+          {creating && (
+            <CreateBotDialog initialName={newBotName} onCreate={createAndOpen} onClose={() => setCreating(false)} />
+          )}
         </AnimatePresence>
       </aside>
     </SidebarContext>

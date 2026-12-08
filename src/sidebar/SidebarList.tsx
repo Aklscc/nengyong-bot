@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { type MouseEvent, type ReactNode, useState } from 'react'
-import { BOT_NAME_MAX, type Bot } from '../../shared/bot'
+import { BOT_NAME_MAX, type Bot, MAIN_BOT_ID } from '../../shared/bot'
 import { SECTION_NAME_MAX, unreadTotal } from '../../shared/sidebar'
 import { ELAPSED_REFRESH_MS } from '../elapsedLabel'
 import { Icon } from '../ui/Icon'
@@ -296,7 +296,7 @@ function Sections() {
 }
 
 function PinnedBot({ bot }: { bot: Bot }) {
-  const { openBotMenu } = useSidebar()
+  const { openBotMenu, mainBadge } = useSidebar()
   const entry = useBotEntry(bot)
   if (entry.isEditing) {
     return (
@@ -314,6 +314,7 @@ function PinnedBot({ bot }: { bot: Bot }) {
   }
   return (
     <button
+      data-bot={bot.id}
       aria-current={entry.isActive}
       onClick={entry.select}
       onContextMenu={(event) => openBotMenu(event, bot)}
@@ -324,6 +325,7 @@ function PinnedBot({ bot }: { bot: Bot }) {
       <span data-unread={entry.unread > 0 || undefined} className="max-w-full truncate px-1 data-unread:font-semibold">
         {bot.name}
       </span>
+      {bot.id === MAIN_BOT_ID && mainBadge}
       <UnreadBadge count={entry.unread} className="absolute top-2 right-3" />
     </button>
   )
@@ -360,6 +362,7 @@ function BotRow({ bot, dimmed = false }: { bot: Bot; dimmed?: boolean }) {
   }
   return (
     <button
+      data-bot={bot.id}
       aria-current={entry.isActive}
       onClick={entry.select}
       onContextMenu={(event) => openBotMenu(event, bot)}

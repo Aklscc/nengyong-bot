@@ -8,14 +8,15 @@ import { type Look, LookPicker } from './LookPicker'
 import { strings } from '../../shared/strings'
 
 interface Props {
+  initialName?: string
   onCreate: (bot: Pick<Bot, 'name' | 'shape' | 'color'>) => void
   onClose: () => void
 }
 
-export function CreateBotDialog({ onCreate, onClose }: Props) {
+export function CreateBotDialog({ initialName = '', onCreate, onClose }: Props) {
   const words = strings().bot.create
   const [look, setLook] = useState<Look>(randomLook)
-  const [name, setName] = useState('')
+  const [name, setName] = useState(initialName)
   const canCreate = name.trim() !== ''
   const preview: Bot = { id: 'preview', name: name || words.defaultName, ...look }
 

@@ -1,8 +1,10 @@
 import { animate, useReducedMotion } from 'motion/react'
+import { use } from 'react'
 import { type Bot, MAIN_BOT_ID } from '../../shared/bot'
 import { locale } from '../../shared/language'
 import {
   isUnlocked,
+  levelOf,
   OUTFIT_SLOTS,
   OUTFITS,
   OutfitId,
@@ -15,6 +17,7 @@ import { strings } from '../../shared/strings'
 import { tierOf } from '../../shared/trust'
 import { useFlash } from '../ui/useFlash'
 import { BotAvatar } from './BotAvatar'
+import { GraduatedContext } from './GraduatedContext'
 
 const SHAKE = { x: [0, -3, 3, -2, 1, 0] }
 const SHAKE_S = 0.35
@@ -31,9 +34,10 @@ export function OutfitPicker({ bot, level, onPick }: Props) {
   const words = strings().bot.outfit
   const outfit = bot.outfit ?? []
   const isMainBot = bot.id === MAIN_BOT_ID
+  const isGraduated = use(GraduatedContext)
   const [refused, refuse] = useFlash<OutfitId>()
   const isReducedMotion = useReducedMotion()
-  const shownLevel = refused ? OUTFITS[refused].from : nextOutfitLevelOf(level, isMainBot)
+  const shownLevel = refused ? levelOf(refused) : nextOutfitLevelOf(level, isMainBot)
 
   return (
     <div className="flex flex-col gap-2">
@@ -55,8 +59,13 @@ export function OutfitPicker({ bot, level, onPick }: Props) {
           </div>
           <div role="group" aria-label={words.slots[slot]} className="grid grid-cols-6 justify-items-center">
             {piecesOn(slot).map((id) => {
-              const isLocked = !outfit.includes(id) && !isUnlocked(id, level, isMainBot)
-              const label = isLocked ? words.unlocksAt(words.items[id], OUTFITS[id].from) : words.items[id]
+              const isLocked = !outfit.includes(id) && !isUnlocked(id, level, isMainBot, isGraduated)
+              const from = levelOf(id)
+              const label = !isLocked
+                ? words.items[id]
+                : from === undefined
+                  ? words.fromGuide(words.items[id])
+                  : words.unlocksAt(words.items[id], from)
               return (
                 <button
                   key={id}
@@ -77,10 +86,10 @@ export function OutfitPicker({ bot, level, onPick }: Props) {
                   </span>
                   {isLocked && (
                     <span
-                      style={{ backgroundColor: tierOf(OUTFITS[id].from).color }}
-                      className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full px-1 text-xs leading-4 font-semibold text-white tabular-nums ring-2 ring-surface"
+                      style={from === undefined ? undefined : { backgroundColor: tierOf(from).color }}
+                      className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-ink px-1 text-xs leading-4 font-semibold whitespace-nowrap text-white tabular-nums ring-2 ring-surface"
                     >
-                      Lv.{OUTFITS[id].from}
+                      {from === undefined ? words.guideBadge : `Lv.${from}`}
                     </span>
                   )}
                 </button>
@@ -106,7 +115,10 @@ export function OutfitPicker({ bot, level, onPick }: Props) {
 const piecesOn = (slot: OutfitSlot) => OutfitId.options.filter((id) => OUTFITS[id].slot === slot)
 
 function nextOutfitLevelOf(level: number, isMainBot: boolean) {
-  const levels = OutfitId.options.filter((id) => !isUnlocked(id, level, isMainBot)).map((id) => OUTFITS[id].from)
+  const levels = OutfitId.options.flatMap((id) => {
+    const from = levelOf(id)
+    return from === undefined || isUnlocked(id, level, isMainBot, false) ? [] : [from]
+  })
   return levels.length ? Math.min(...levels) : undefined
 }
 
@@ -115,13 +127,14 @@ function nextLine(level: number, isMainBot: boolean) {
   const from = nextOutfitLevelOf(level, isMainBot)
   if (from === undefined) return words.allUnlocked
   const names = OutfitId.options
-    .filter((id) => OUTFITS[id].from === from && !isUnlocked(id, level, isMainBot))
+    .filter((id) => levelOf(id) === from && !isUnlocked(id, level, isMainBot, false))
     .map((id) => words.items[id])
   return words.next(from - level, tierOf(from).name, new Intl.ListFormat(locale()).format(names))
 }
 
 function refusalLine(id: OutfitId, level: number) {
   const words = strings().bot.outfit
-  const from = OUTFITS[id].from
+  const from = levelOf(id)
+  if (from === undefined) return words.fromGuide(words.items[id])
   return words.needs(words.items[id], from, tierOf(from).name, from - level)
 }

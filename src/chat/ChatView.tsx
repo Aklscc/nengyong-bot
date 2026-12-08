@@ -55,6 +55,7 @@ interface Props {
   onTogglePanel: () => void
   onIgnoreAsk: (seq: number, isIgnored: boolean) => Promise<boolean> // false: it failed, and the chat says why
   onUploadSkill?: (kind: SkillUploadKind) => void // absent on a device: skills are uploaded on the computer
+  header?: ReactNode
 }
 
 /** A mention clicked in `from`'s chat, scrolled to `scrollTop`, that opened `to`. */
@@ -84,6 +85,7 @@ export function ChatView({
   onTogglePanel,
   onIgnoreAsk,
   onUploadSkill,
+  header,
 }: Props) {
   const words = strings().chat.view
   const draft = useDraft(drafts, bot.id)
@@ -187,6 +189,7 @@ export function ChatView({
     >
       {/* window drag area over the faded top; drag regions ignore z-order, so the island and the panel button opt out with no-drag */}
       <div className="drag pointer-events-none absolute inset-x-0 top-0 h-[52px]" />
+      {header}
       <IconButton
         icon={isPanelOpen ? 'panelOpen' : 'panel'}
         label={isPanelOpen ? words.hidePanel : words.showPanel}

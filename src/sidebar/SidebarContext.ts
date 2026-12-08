@@ -1,4 +1,4 @@
-import { createContext, type MouseEvent, type PointerEvent, useContext } from 'react'
+import { createContext, type MouseEvent, type PointerEvent, type ReactNode, useContext } from 'react'
 import type { Bot } from '../../shared/bot'
 import type { Section, SidebarState } from '../../shared/sidebar'
 import type { Thread } from '../harnessState'
@@ -20,6 +20,7 @@ interface SidebarContextValue {
   openBotMenu: (event: MouseEvent, bot: Bot, canRename?: boolean) => void
   openSectionMenu: (event: MouseEvent, section: Section) => void
   letGo: (bot: Bot) => void // asks before it leaves for the recycle bin
+  mainBadge: ReactNode
 }
 
 /** What the parts of the sidebar share, so none of them needs a bundle of callbacks handed down. */

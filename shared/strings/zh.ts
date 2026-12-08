@@ -8,6 +8,7 @@ import { debug } from './zh/debug'
 import { demo } from './zh/demo'
 import { demoApps } from './zh/demoApps'
 import { desk } from './zh/desk'
+import { guide } from './zh/guide'
 import { devices } from './zh/devices'
 import { harness } from './zh/harness'
 import { identities } from './zh/identities'
@@ -38,6 +39,7 @@ export const zh = {
   demo,
   demoApps,
   desk,
+  guide,
   devices,
   harness,
   identities,

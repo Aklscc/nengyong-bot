@@ -95,6 +95,7 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
       notices.onEntry(id, bot?.id ?? '', entry, before, false, null) // only another bot's reply: no island says it woke
     },
     onTrace: () => {},
+    onRoutines: () => {},
     onBusy: activity.onBusy,
     onOpenBot: openBot,
   })

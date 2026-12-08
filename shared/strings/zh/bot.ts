@@ -44,6 +44,7 @@ export const bot = {
       goldCrown: '金冠',
       halo: '光环',
       rainbowCrown: '彩虹冠',
+      gradCap: '毕业帽',
       roundGlasses: '圆框眼镜',
       sunglasses: '墨镜',
       monocle: '单片眼镜',
@@ -54,6 +55,8 @@ export const bot = {
     takeOff: '摘下',
     takeOffFrom: (slot: string) => `摘下${slot}`,
     unlocksAt: (name: string, level: number) => `${name}，Lv.${level} 解锁`,
+    fromGuide: (name: string) => `${name}，做完新手指引就送`,
+    guideBadge: '指引',
     next: (levels: number, rank: string, names: string) => `再升 ${levels} 级进「${rank}」，解锁${names}`,
     allUnlocked: '装扮全部解锁了',
     needs: (name: string, level: number, rank: string, levels: number) =>

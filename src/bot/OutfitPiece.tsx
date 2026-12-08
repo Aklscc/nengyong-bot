@@ -11,6 +11,7 @@ export function OutfitPiece({ id, body }: { id: OutfitId; body: Body }) {
     case 'goldCrown':
     case 'halo':
     case 'rainbowCrown':
+    case 'gradCap':
       return (
         <OnHead body={body}>
           <Headwear id={id} />
@@ -48,7 +49,11 @@ const CROWN_TIPS: Array<[number, number]> = [
   [76, 4],
 ]
 
-function Headwear({ id }: { id: 'partyHat' | 'bronzeCrown' | 'silverCrown' | 'goldCrown' | 'halo' | 'rainbowCrown' }) {
+function Headwear({
+  id,
+}: {
+  id: 'partyHat' | 'bronzeCrown' | 'silverCrown' | 'goldCrown' | 'halo' | 'rainbowCrown' | 'gradCap'
+}) {
   switch (id) {
     case 'partyHat':
       return (
@@ -106,6 +111,16 @@ function Headwear({ id }: { id: 'partyHat' | 'bronzeCrown' | 'silverCrown' | 'go
       )
     case 'rainbowCrown':
       return <RainbowCrown />
+    case 'gradCap':
+      return (
+        <>
+          <path d="M-12 -13 V-2 C-12 2 12 2 12 -2 V-13 Z" fill="#283567" />
+          <path d="M0 -24 L24 -14 L0 -4 L-24 -14 Z" fill="#3B4C8F" />
+          <path d="M0 -14 L17 -9 V2" fill="none" stroke="#F2B705" strokeWidth={2.2} strokeLinejoin="round" />
+          <circle cx={0} cy={-14} r={2} fill="#F2B705" />
+          <circle cx={17} cy={3.5} r={2.8} fill="#F2B705" />
+        </>
+      )
     default:
       return id satisfies never
   }

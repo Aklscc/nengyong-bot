@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react'
 import { Icon, type IconName } from './Icon'
 
 interface Props<Id extends string | number> {
   label: string // what the choice is about, for screen readers
-  options: readonly { id: Id; label: string; icon?: IconName }[]
+  options: readonly { id: Id; label: string; icon?: IconName; badge?: ReactNode }[]
   value: Id
   onChange: (id: Id) => void
 }
@@ -21,6 +22,7 @@ export function Segmented<Id extends string | number>({ label, options, value, o
         >
           {option.icon && <Icon name={option.icon} size={14} />}
           {option.label}
+          {option.badge}
         </button>
       ))}
     </div>

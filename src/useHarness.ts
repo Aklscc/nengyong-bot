@@ -24,6 +24,7 @@ interface Options {
   onBusy: (botId: string, busy: boolean) => void
   onTrace: (botId: string, trace: Trace, before: Trace | undefined) => void // before: the last report of the same run
   onOpenBot: (botId: string) => void
+  onRoutines: (botId: string, routineIds: string[], before: string[]) => void
 }
 
 /** The bots behind the bridge, on the computer and on a device: per-bot threads kept up to date by its events, and saving the sidebar. */
@@ -78,10 +79,16 @@ export function useHarness(bridge: NengyongBotBridge, options: Options) {
         // an open task names the one it continues only once its coding agent has said the session, seconds in
         readProcesses(event.botId, unreadEarlier(event.tasks))
         return dispatch(event)
+      case 'routines':
+        options.onRoutines(
+          event.botId,
+          event.routines.map((routine) => routine.id),
+          (threads[event.botId]?.panel.routines ?? []).map((routine) => routine.id),
+        )
+        return dispatch(event)
       case 'error':
       case 'queued':
       case 'activity':
-      case 'routines':
       case 'flows':
       case 'duty':
       case 'skills':
