@@ -63,9 +63,9 @@ export async function runTurn(options: TurnOptions): Promise<{ closing?: Paragra
     closing = { seq: entry.seq, text }
     onEntry(entry)
   }
-  const recordTool = (name: string, input: unknown, output: unknown) => {
+  const recordTool = (toolCallId: string, name: string, input: unknown, output: unknown) => {
     closing = undefined
-    onEntry(store.append(transcriptId, { kind: 'tool', name, input, output }))
+    onEntry(store.append(transcriptId, { kind: 'tool', name, input, output, toolCallId }))
   }
   let trace = startTrace(transcriptId, options.maxSteps, options.trace, Date.now())
   let failure: string | null = null
@@ -120,12 +120,12 @@ export async function runTurn(options: TurnOptions): Promise<{ closing?: Paragra
           onActivity({ kind: 'tool', tool: part.toolName })
           break
         case 'tool-result':
-          recordTool(part.toolName, part.input, part.output)
+          recordTool(part.toolCallId, part.toolName, part.input, part.output)
           toolCallsUnderWay.delete(part.toolCallId)
           haltIfIdle()
           break
         case 'tool-error':
-          recordTool(part.toolName, part.input, { error: String(part.error) })
+          recordTool(part.toolCallId, part.toolName, part.input, { error: String(part.error) })
           toolCallsUnderWay.delete(part.toolCallId)
           haltIfIdle()
           break
