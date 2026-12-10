@@ -1153,6 +1153,25 @@ describe('harness turn', () => {
     expect(store.history('chief').filter((entry) => entry.kind === 'bot')).toHaveLength(1)
     expect(model.doStreamCalls).toHaveLength(1)
   })
+
+  it('keeps the steps of the continued run in the same trace of the turn', async () => {
+    const model = new MockLanguageModelV4({
+      doStream: [
+        step('我现在开任务。'),
+        step(undefined, [{ name: 'read_history', input: { ref: 'chief#1' } }]),
+        step('看完了。'),
+      ],
+    })
+    const { harness } = setup(model)
+    harness.setDebug(true)
+    await harness.send('chief', '刚才那条说什么了')
+
+    const traces = events.flatMap((event) => (event.kind === 'trace' ? [event.trace] : []))
+    expect(traces.length).toBeGreaterThan(0)
+    expect(traces.every((trace) => trace.id === 'chief')).toBe(true)
+    expect(traces.at(-1)?.steps.length).toBeGreaterThan(1)
+    expect(traces.at(-1)?.maxSteps).toBeGreaterThan(DEFAULT_LIMITS.chatSteps)
+  })
 })
 
 describe('background tasks', () => {

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import { generateText, type ModelMessage } from 'ai'
 import type { AttachmentFile } from '../shared/attachment'
 import type { BotModels, Entry, HarnessEvent, Quote } from '../shared/bridge'
-import { type Compaction, type ContextView, joinSections } from '../shared/debug'
+import { type Compaction, type ContextView, joinSections, type Trace } from '../shared/debug'
 import { askOf, quotedText } from '../shared/decisions'
 import type { Limits } from '../shared/limits'
 import { currentLanguage, type Language } from '../shared/language'
@@ -191,7 +191,7 @@ export function createHarness(options: HarnessOptions) {
       const first = chatInput(botId)
       let counted: ContextView = first.context
       emit({ kind: 'context', botId, context: counted })
-      const runTurnWith = (input: ReturnType<typeof chatInput>, maxSteps: number) =>
+      const runTurnWith = (input: ReturnType<typeof chatInput>, maxSteps: number, previousTrace?: Trace) =>
         runTurn({
           store,
           botId,
@@ -212,6 +212,7 @@ export function createHarness(options: HarnessOptions) {
             inputs: read.map((entry) => lineOf(entry, brain.name)),
             compaction,
           },
+          previousTrace,
           onTrace: (trace) => {
             emit({ kind: 'trace', botId, trace })
             const usage = trace.steps[0]?.usage
@@ -222,7 +223,8 @@ export function createHarness(options: HarnessOptions) {
           },
         })
       const maxSteps = limits().chatSteps
-      const { closing, finishReason } = await runTurnWith(first, maxSteps)
+      const firstRun = await runTurnWith(first, maxSteps)
+      const { closing, finishReason } = firstRun
       if (isDebug) emit({ kind: 'context', botId, context: chatInput(botId).context }) // with this turn's reply in it
       if (finishReason === 'tool-calls') throw new Error(strings().harness.chat.outOfSteps(maxSteps))
       const didAct = store.range(botId, before + 1).some((entry) => entry.kind === 'tool')
@@ -232,6 +234,7 @@ export function createHarness(options: HarnessOptions) {
         const { finishReason: continued } = await runTurnWith(
           { ...again, messages: [...again.messages, { role: 'user', content: CONTINUE_NOTE }] },
           CONTINUE_STEPS,
+          firstRun.trace,
         )
         if (continued === 'tool-calls') throw new Error(strings().harness.chat.outOfSteps(CONTINUE_STEPS))
       }
